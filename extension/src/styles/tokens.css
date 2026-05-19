@@ -1,0 +1,46 @@
+/* SavedPlus design tokens — applied on the shadow root host */
+:host {
+  --bg: #f1efe9;
+  --surface: #ffffff;
+  --surface-2: #fafaf7;
+  --surface-3: #f5f3ee;
+  --border: #e6e3dc;
+  --border-strong: #d6d2c9;
+  --ink: #1a1814;
+  --ink-2: #4a4640;
+  --ink-3: #807a70;
+  --ink-4: #aba59a;
+  --ink-5: #cbc6bb;
+
+  --accent: #0e7c66;
+  --accent-2: #0a5d4d;
+  --accent-soft: #def0eb;
+  --accent-tint: #f3f9f7;
+  --accent-ink: #08493c;
+
+  --warn: #b95620;
+
+  --font-ui: 'Manrope Variable', ui-sans-serif, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'Menlo', monospace;
+
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 20px;
+
+  --shadow-xs: 0 1px 0 rgba(20, 18, 14, 0.04);
+  --shadow-sm:
+    0 1px 2px rgba(20, 18, 14, 0.05), 0 0 0 1px rgba(20, 18, 14, 0.04);
+  --shadow-md:
+    0 6px 24px -8px rgba(20, 18, 14, 0.18), 0 0 0 1px rgba(20, 18, 14, 0.06);
+  --shadow-lg:
+    0 24px 56px -16px rgba(20, 18, 14, 0.25), 0 0 0 1px rgba(20, 18, 14, 0.06);
+
+  /* Reset the shadow host's inherited styles from LinkedIn */
+  all: initial;
+  display: block;
+  font-family: var(--font-ui);
+  color: var(--ink);
+  letter-spacing: -0.005em;
+}

@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+
+# Local browser sessions / scraping artifacts
+.playwright/
+.playwright-cli/
+
+# Claude workflow state (per-session)
+.claude/workflows/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+*.swp
