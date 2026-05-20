@@ -82,7 +82,6 @@ export function PostCard({
   onToggleRead, onAddTag, onRemoveTag, onCreateTag, onSelectTag, onExpand, expanded,
 }: Props) {
   const [popoverOpen, setPopoverOpen] = useState(false)
-  const [menuOpen, setMenuOpen] = useState(false)
 
   const postTags = post.tagIds
     .map((id) => tags.find((t) => t.id === id))
@@ -107,10 +106,6 @@ export function PostCard({
   const handleCreateAndAdd = (label: string) => {
     const newTag = onCreateTag({ label })
     onAddTag(post.id, newTag.id)
-  }
-
-  const copyLink = () => {
-    try { navigator.clipboard.writeText(post.permalink) } catch { /* ignore */ }
   }
 
   const avatarSize = density === 'compact' ? 36 : 48
@@ -145,47 +140,6 @@ export function PostCard({
         >
           <SPIcon name="link" size={14} stroke={1.8} />
         </a>
-        <div className="post-action-menu">
-          <button
-            className="post-action"
-            title="More"
-            aria-label="More actions"
-            onClick={() => setMenuOpen((o) => !o)}
-          >
-            <SPIcon name="dot-3" size={16} />
-          </button>
-          {menuOpen && (
-            <>
-              <div className="popover-scrim" onClick={() => setMenuOpen(false)} />
-              <div
-                style={{
-                  position: 'absolute', top: 32, right: 0, width: 180,
-                  background: 'var(--surface)',
-                  border: '1px solid var(--border-strong)',
-                  borderRadius: 8,
-                  boxShadow: 'var(--shadow-lg)',
-                  padding: 4,
-                  zIndex: 30,
-                }}
-              >
-                <button
-                  onClick={() => { setMenuOpen(false); copyLink() }}
-                  style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', fontSize: 13, fontWeight: 500, borderRadius: 5, color: 'var(--ink-2)' }}
-                >
-                  <SPIcon name="link" size={13} />
-                  Copy link
-                </button>
-                <button
-                  onClick={() => { setMenuOpen(false); onToggleRead(post.id) }}
-                  style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', fontSize: 13, fontWeight: 500, borderRadius: 5, color: 'var(--ink-2)' }}
-                >
-                  <SPIcon name={post.isRead ? 'circle' : 'check-circle'} size={13} />
-                  {post.isRead ? 'Mark unread' : 'Mark read'}
-                </button>
-              </div>
-            </>
-          )}
-        </div>
       </div>
 
       {popoverOpen && (
