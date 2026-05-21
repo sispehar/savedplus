@@ -28,7 +28,10 @@ export default defineManifest({
     {
       matches: ['https://www.linkedin.com/*'],
       js: ['src/content/index.tsx'],
-      run_at: 'document_idle',
+      // document_end runs as soon as DOM is parsed, ~2s earlier than document_idle on
+      // LinkedIn. The saved-posts layout is server-rendered, so findLayout() succeeds
+      // immediately at this point and we don't need to wait for window.onload + idle.
+      run_at: 'document_end',
       all_frames: false,
     },
   ],
