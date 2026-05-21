@@ -16,6 +16,7 @@ export default defineManifest({
   },
   action: {
     default_title: 'SavedPlus',
+    default_popup: 'src/popup/index.html',
     default_icon: {
       16: 'icons/16.png',
       32: 'icons/32.png',
@@ -23,6 +24,7 @@ export default defineManifest({
       128: 'icons/128.png',
     },
   },
+  permissions: ['storage'],
   host_permissions: ['https://www.linkedin.com/*'],
   content_scripts: [
     {

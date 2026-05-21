@@ -1,5 +1,6 @@
 import { createRoot, type Root } from 'react-dom/client'
 import { App } from '../ui/App'
+import { getDisabled, onDisabledChange } from '../lib/extensionState'
 import {
   applyHostMode,
   ensureHost,
@@ -18,6 +19,9 @@ let attachAttempts = 0
 const MAX_ATTACH_ATTEMPTS = 40
 const ATTACH_RETRY_MS = 150
 let attachTimer: number | null = null
+// Mirrored from chrome.storage.local — when true the extension stays unmounted and
+// LinkedIn's native saved-posts view is visible. Toggled from the popup.
+let disabled = false
 
 /** Switch between 'overlay' (LinkedIn visible, host invisible — for first-time indexing
  *  and manual re-index) and 'shell' (LinkedIn hidden, host owns the column — post-onboarding). */
@@ -36,6 +40,7 @@ function setLayoutMode(mode: 'overlay' | 'shell') {
 }
 
 function mount() {
+  if (disabled) return
   const { main, centerSection, adAside } = findLayout()
   if (!main || !centerSection) {
     if (attachAttempts++ < MAX_ATTACH_ATTEMPTS) {
@@ -82,8 +87,8 @@ function reconcileToUrl() {
     attachTimer = null
   }
   attachAttempts = 0
-  if (isSavedPostsUrl()) mount()
-  else unmount()
+  if (disabled || !isSavedPostsUrl()) unmount()
+  else mount()
 }
 
 const SAVED_PATH_RE = /^\/my-items\/saved-posts\/?$/
@@ -147,6 +152,16 @@ function installMountSurvivor() {
   obs.observe(document.body, { childList: true, subtree: true })
 }
 
-installSpaNavWatcher()
-installMountSurvivor()
-reconcileToUrl()
+// Defer initial reconcile until we've read the disabled flag. Otherwise we'd briefly
+// mount → unmount on tabs where the user has the extension disabled.
+void getDisabled().then((d) => {
+  disabled = d
+  installSpaNavWatcher()
+  installMountSurvivor()
+  reconcileToUrl()
+})
+
+onDisabledChange((next) => {
+  disabled = next
+  reconcileToUrl()
+})

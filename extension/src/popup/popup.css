@@ -1,0 +1,116 @@
+/* Mirrors the var declarations in src/styles/tokens.css (which scopes them to :host for
+ * the in-page shadow DOM). The popup is a plain HTML doc so we need :root here. */
+:root {
+  --surface: #ffffff;
+  --surface-2: #fafaf7;
+  --surface-3: #f5f3ee;
+  --border: #e6e3dc;
+  --border-strong: #d6d2c9;
+  --ink: #1a1814;
+  --ink-2: #4a4640;
+  --ink-3: #807a70;
+  --ink-4: #aba59a;
+  --accent: #0e7c66;
+  --accent-soft: #def0eb;
+  --accent-tint: #f3f9f7;
+  --accent-ink: #08493c;
+  --font-ui: 'Manrope Variable', ui-sans-serif, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'Menlo', monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-ui);
+  color: var(--ink);
+  background: var(--surface);
+}
+
+#sp-popup-root {
+  width: 280px;
+  padding: 14px 16px 16px;
+  background: var(--surface);
+}
+
+.sp-popup-hd {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 12px;
+}
+.sp-popup-title {
+  font-size: 14px; font-weight: 700; color: var(--ink);
+  letter-spacing: 0.02em;
+}
+.sp-popup-sub {
+  font-size: 10px; font-weight: 600; color: var(--ink-3);
+  letter-spacing: 0.08em; text-transform: uppercase;
+  margin-top: 2px;
+}
+
+.sp-toggle {
+  position: relative; display: inline-block;
+  width: 34px; height: 20px;
+  cursor: pointer;
+}
+.sp-toggle input { display: none; }
+.sp-toggle-track {
+  position: absolute; inset: 0;
+  background: var(--ink-4);
+  border-radius: 999px;
+  transition: background 0.12s ease;
+}
+.sp-toggle-thumb {
+  position: absolute; top: 2px; left: 2px;
+  width: 16px; height: 16px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+  transition: left 0.12s ease;
+}
+.sp-toggle input:checked ~ .sp-toggle-track { background: var(--accent); }
+.sp-toggle input:checked ~ .sp-toggle-thumb { left: 16px; }
+
+.sp-stats {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+.sp-stat { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; }
+.sp-stat-label { color: var(--ink-3); }
+.sp-stat-value { font-weight: 700; color: var(--ink); font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace); }
+
+.sp-last-indexed {
+  font-size: 11px; color: var(--ink-3);
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+.sp-btn {
+  display: block; width: 100%;
+  padding: 8px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  font-size: 12px; font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: center;
+  font-family: inherit;
+}
+.sp-btn + .sp-btn { margin-top: 6px; }
+.sp-btn:hover:not(:disabled) { background: var(--surface-3); border-color: var(--ink-4); }
+.sp-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.sp-btn-primary {
+  background: var(--accent-tint);
+  border-color: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.sp-btn-primary:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}

@@ -93,6 +93,23 @@ export function App({ hostRoot, setLayoutMode }: Props) {
     })
   }, [state, bus])
 
+  // Popup "Re-index" trampoline: navigates here with ?sp-reindex=1. We strip the param
+  // (so a manual refresh doesn't re-trigger) and invoke the same reindex code path
+  // SearchBar's link uses.
+  useEffect(() => {
+    if (!state || !state.onboarded || state.indexing) return
+    if (indexStartedRef.current) return
+    const params = new URLSearchParams(location.search)
+    if (!params.has('sp-reindex')) return
+    params.delete('sp-reindex')
+    const q = params.toString()
+    history.replaceState(null, '', location.pathname + (q ? `?${q}` : '') + location.hash)
+    indexStartedRef.current = true
+    state.reindex(bus).catch((err) => {
+      console.error('[SavedPlus] popup-triggered reindex failed:', err)
+    })
+  }, [state, bus])
+
   const reconciledRef = useRef(false)
 
   // Drive the layout mode: 'overlay' while indexing or before onboarding,

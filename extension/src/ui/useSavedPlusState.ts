@@ -3,6 +3,7 @@ import {
   deleteTagRow, getAllPosts, getAllTags, getDB, getMeta, putPost, putPostsBulk,
   putTag, setMeta,
 } from '../lib/db'
+import { setStats, setLastIndexedAt } from '../lib/extensionState'
 import { runFullIndex } from '../lib/scraper/fullIndex'
 import { reconcileVisible } from '../lib/scraper/topReconcile'
 import { SP_TAG_PALETTE } from './palette'
@@ -56,6 +57,18 @@ export function useSavedPlusState(): SavedPlusState | null {
     const fresh = await getAllPosts()
     setPosts(fresh)
   }, [])
+
+  // Mirror stats into chrome.storage.local so the popup can read them without messaging
+  // the content script. Same derivation as the in-page StatsStrip.
+  useEffect(() => {
+    if (!posts || !tags) return
+    void setStats({
+      total: posts.length,
+      unread: posts.filter((p) => !p.isRead).length,
+      tagged: posts.filter((p) => p.tagIds.length > 0).length,
+      tagCount: tags.length,
+    })
+  }, [posts, tags])
 
   const toggleRead = useCallback((postId: string) => {
     setPosts((ps) => {
@@ -133,6 +146,7 @@ export function useSavedPlusState(): SavedPlusState | null {
       await new Promise((r) => setTimeout(r, 100))
       await runFullIndex(bus)
       await reloadPosts()
+      void setLastIndexedAt(Date.now())
       setOnboarded(true)
       void setMeta(ONBOARDED_KEY, true)
     } finally {
@@ -158,6 +172,7 @@ export function useSavedPlusState(): SavedPlusState | null {
       // Now scrape fresh.
       await runFullIndex(bus)
       await reloadPosts()
+      void setLastIndexedAt(Date.now())
       setOnboarded(true)
       void setMeta(ONBOARDED_KEY, true)
     } finally {
@@ -173,6 +188,7 @@ export function useSavedPlusState(): SavedPlusState | null {
     const topSavedAt = posts.reduce((m, p) => (p.savedAt > m ? p.savedAt : m), 0)
     const fresh = await reconcileVisible(known, topSavedAt)
     if (fresh.length > 0) {
+      void setLastIndexedAt(Date.now())
       setPosts((current) => (current ? [...current, ...fresh] : fresh))
     }
     return fresh.length
