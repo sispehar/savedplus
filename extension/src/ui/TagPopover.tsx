@@ -19,6 +19,27 @@ export function TagPopover({
   const inputRef = useRef<HTMLInputElement>(null)
   useEffect(() => { inputRef.current?.focus() }, [])
 
+  // Escape used to be handled only on the search input, so once focus moved to a tag row
+  // or the create button the popover could only be dismissed by clicking the scrim.
+  useEffect(() => {
+    const onKey = (e: Event) => {
+      if ((e as KeyboardEvent).key === 'Escape') {
+        e.stopPropagation()
+        onClose()
+      }
+    }
+    // Capture on the document so it fires wherever focus has landed inside the shadow root.
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
+  }, [onClose])
+
+  const createTag = (label: string) => {
+    onCreateTag(label)
+    setQuery('')
+    // Keep the keyboard where the user left it, so they can add another tag or hit Escape.
+    inputRef.current?.focus()
+  }
+
   const filtered = allTags.filter((t) =>
     t.label.toLowerCase().includes(query.toLowerCase()),
   )
@@ -38,11 +59,7 @@ export function TagPopover({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') onClose()
-            if (e.key === 'Enter' && canCreate) {
-              onCreateTag(query.trim())
-              setQuery('')
-            }
+            if (e.key === 'Enter' && canCreate) createTag(query.trim())
           }}
         />
         <div className="tag-popover-list">
@@ -74,7 +91,7 @@ export function TagPopover({
             <div className="tag-popover-divider" />
             <button
               className="tag-popover-create"
-              onClick={() => { onCreateTag(query.trim()); setQuery('') }}
+              onClick={() => createTag(query.trim())}
             >
               <SPIcon name="plus" size={13} stroke={2.2} />
               Create "{query.trim()}"

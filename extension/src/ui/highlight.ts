@@ -7,14 +7,16 @@ export function spHighlight(text: string, query: string): ReactNode {
   if (!q) return text
   try {
     const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const re = new RegExp(`(${escaped})`, 'gi')
-    const parts = text.split(re)
+    const parts = text.split(new RegExp(`(${escaped})`, 'gi'))
+    if (parts.length === 1) return text
     return createElement(
       Fragment,
       null,
-      ...parts.map((p, i) =>
-        re.test(p) ? createElement('mark', { key: i }, p) : p,
-      ),
+      // String.split with a capturing group always puts the matches at odd indices, so
+      // parity is the classifier. Re-testing each part against the regex is wrong here:
+      // a /g regex carries lastIndex between .test() calls and mis-classifies alternating
+      // parts (every other match would render unhighlighted).
+      ...parts.map((p, i) => (i % 2 === 1 ? createElement('mark', { key: i }, p) : p)),
     )
   } catch {
     return text

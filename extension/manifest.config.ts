@@ -34,7 +34,15 @@ export default defineManifest({
       // LinkedIn. The saved-posts layout is server-rendered, so findLayout() succeeds
       // immediately at this point and we don't need to wait for window.onload + idle.
       run_at: 'document_end',
-      all_frames: false,
+      // Navigating to saved-posts from inside the app doesn't re-render the page: LinkedIn
+      // hides the current route and loads the real, legacy saved-posts document into a
+      // full-viewport same-origin iframe (/preload/?_bprMode=vanilla). With all_frames
+      // false we were never injected there, so the shell mounted into the hidden husk of
+      // the top document and the user saw LinkedIn's own list until they reloaded.
+      // The cost is bounded: `matches` keeps this to www.linkedin.com frames, about:blank
+      // frames are excluded (no match_about_blank), and the router chunk bails in a few
+      // hundred bytes of work when the frame isn't the one that owns the shell.
+      all_frames: true,
     },
   ],
   web_accessible_resources: [

@@ -19,6 +19,9 @@
   --accent-ink: #08493c;
 
   --warn: #b95620;
+  --warn-bg: #fbe6d2;
+  --warn-border: #f0cda3;
+  --warn-ink: #6f3210;
 
   --font-ui: 'Manrope Variable', ui-sans-serif, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono Variable', 'Menlo', monospace;
@@ -43,4 +46,41 @@
   font-family: var(--font-ui);
   color: var(--ink);
   letter-spacing: -0.005em;
+}
+
+/*
+ * Dark mode. Driven by data-sp-theme on the host, which usePrefs sets from the user's
+ * preference, the OS, or LinkedIn's own theme attribute — the extension used to be
+ * light-only, so a LinkedIn dark-mode user got a white slab in the middle of a dark page.
+ *
+ * Warm neutrals rather than pure greys, to stay recognisably the same design.
+ */
+:host([data-sp-theme='dark']) {
+  --bg: #14130f;
+  --surface: #1c1a16;
+  --surface-2: #211f1a;
+  --surface-3: #272420;
+  --border: #34302a;
+  --border-strong: #443f38;
+  --ink: #f2efe8;
+  --ink-2: #cfc9be;
+  --ink-3: #9c958a;
+  --ink-4: #756e64;
+  --ink-5: #57514a;
+
+  --accent: #3fbb9d;
+  --accent-2: #6fd3ba;
+  --accent-soft: #1e4a40;
+  --accent-tint: #17322c;
+  --accent-ink: #8fe0cb;
+
+  --warn: #e08a4e;
+  --warn-bg: #3a2415;
+  --warn-border: #5a3a20;
+  --warn-ink: #f0bd8e;
+
+  --shadow-xs: 0 1px 0 rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --shadow-md: 0 6px 24px -8px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  --shadow-lg: 0 24px 56px -16px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.06);
 }

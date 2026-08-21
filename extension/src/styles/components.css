@@ -447,6 +447,101 @@ a { color: inherit; text-decoration: none; }
 }
 .onboard-status-now { color: var(--accent-ink); font-weight: 600; }
 
+.onboard-icon.is-error {
+  background: var(--warn);
+  box-shadow: 0 8px 24px -8px var(--warn), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  font-size: 26px;
+}
+.onboard-actions {
+  display: flex; gap: 8px; justify-content: center;
+  position: relative; z-index: 1;
+}
+.onboard-btn {
+  font-family: inherit;
+  font-size: 12px; font-weight: 600;
+  padding: 7px 14px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.onboard-btn:hover { background: var(--surface-3); }
+.onboard-btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.onboard-btn-primary:hover { background: var(--accent-2); }
+
+/* ─── Hydration skeleton ────────────────────────────────────── */
+
+@keyframes sk-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 0.25; } }
+
+.sk-line, .sk-avatar {
+  background: var(--surface-3);
+  animation: sk-pulse 1.4s ease-in-out infinite;
+}
+.sk-line { height: 12px; border-radius: 4px; margin: 6px 0; }
+.sk-avatar { width: 48px; height: 48px; border-radius: 50%; flex: none; }
+.sk-post { pointer-events: none; }
+.sk-post .post-row { align-items: flex-start; }
+
+/* ─── New-posts pill ────────────────────────────────────────── */
+
+.sp-new-pill {
+  display: flex; align-items: center; gap: 8px;
+  margin: 10px 20px 0;
+  padding: 7px 12px;
+  border-radius: var(--r-sm);
+  background: var(--accent-tint);
+  border: 1px solid var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 12px; font-weight: 600;
+}
+.sp-new-pill button {
+  margin-left: auto;
+  color: var(--accent-ink); cursor: pointer; padding: 2px;
+}
+
+/* ─── Storage error banner ──────────────────────────────────── */
+
+.sp-db-error {
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 10px 20px;
+  background: var(--warn-bg);
+  border-bottom: 1px solid var(--warn-border);
+  color: var(--warn-ink);
+  font-size: 12px; line-height: 1.5;
+}
+.sp-db-error strong { font-weight: 700; }
+.sp-db-error button {
+  margin-left: auto; flex: none;
+  color: var(--warn-ink); cursor: pointer;
+  padding: 2px;
+}
+
+/* ─── Backup footer (tags column) ───────────────────────────── */
+
+.sp-backup {
+  margin-top: 10px;
+  padding: 10px 4px 0;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--ink-4);
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+}
+.sp-backup button {
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--accent-ink);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.sp-backup button:disabled { color: var(--ink-4); cursor: default; text-decoration: none; }
+.sp-backup-note { flex-basis: 100%; color: var(--ink-4); line-height: 1.4; }
+.sp-backup-note.is-error { color: var(--warn); }
+
 /* ─── Misc ──────────────────────────────────────────────────── */
 
 .kbd {
@@ -486,3 +581,493 @@ a { color: inherit; text-decoration: none; }
 }
 .sp-shell .col-side { display: flex; flex-direction: column; gap: 16px; align-self: start; position: sticky; top: 80px; }
 .sp-shell .col-center { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+/* ─── Post list performance ─────────────────────────────────── */
+
+/*
+ * Lets the browser skip layout and paint for off-screen cards. With the reveal window in
+ * App.tsx this keeps a thousand-post library scrolling smoothly without pulling in a
+ * virtualization library — and unlike windowing, find-in-page still works.
+ */
+.post {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 190px;
+}
+.post.density-compact { contain-intrinsic-size: auto 130px; }
+
+/*
+ * content-visibility: auto implies paint containment, which clips descendants to the
+ * card's box — so an open tag popover gets cut off at the card edge. PostCard already
+ * flags the card it belongs to, so the card opts out for as long as it's open.
+ */
+.post.has-popover {
+  content-visibility: visible;
+  contain: none;
+}
+
+.posts-sentinel {
+  padding: 18px 20px;
+  text-align: center;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--ink-4);
+  border-top: 1px solid var(--border);
+}
+
+/* ─── Date group headers ────────────────────────────────────── */
+/* Ported from design/styles.css:858-872, where it was styled and never rendered. */
+
+.divider-label {
+  display: flex; align-items: center; gap: 10px;
+  padding: 14px 20px 6px;
+  font-size: 10px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--ink-4);
+  border-top: 1px solid var(--border);
+}
+.divider-label::after {
+  content: ''; flex: 1; height: 1px; background: var(--border);
+}
+.post-group > .post:first-of-type { border-top: 0; }
+
+/* ─── Header controls ───────────────────────────────────────── */
+
+.posts-header-top { display: flex; align-items: center; gap: 8px; }
+.posts-header-top .posts-title { flex: 1; min-width: 0; }
+/* Shared style for the header's icon buttons. Each also carries its own class, so a test —
+   or a stylesheet — can name one of them without matching all three. */
+.posts-icon-btn {
+  display: grid; place-items: center;
+  width: 30px; height: 30px; border-radius: var(--r-sm);
+  color: var(--ink-3);
+}
+.posts-icon-btn:hover { background: var(--surface-3); color: var(--ink); }
+
+.posts-sort {
+  margin-left: auto;
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; padding: 0 8px 0 10px;
+  border: 1px solid var(--border-strong); border-radius: 999px;
+  color: var(--ink-3); font-size: 12px; font-weight: 600;
+  background: var(--surface);
+}
+.posts-sort:hover { color: var(--ink); }
+.posts-sort select {
+  border: 0; background: transparent; outline: 0;
+  font: inherit; color: var(--ink-2); cursor: pointer;
+  padding-right: 2px;
+}
+
+/* ─── Tags panel on the right ───────────────────────────────── */
+
+.sp-shell.tags-right { grid-template-columns: minmax(0, 1fr) 232px; }
+.sp-shell.tags-right .col-side { order: 2; }
+.sp-shell.tags-right .col-center { order: 1; }
+
+/* ─── Settings panel ────────────────────────────────────────── */
+
+.set-panel {
+  position: fixed; top: 0; right: 0; bottom: 0;
+  width: 380px; max-width: 92vw;
+  z-index: 101;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  display: flex; flex-direction: column;
+  animation: set-in 0.18s ease-out;
+}
+@keyframes set-in { from { transform: translateX(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.set-hd {
+  display: flex; align-items: center;
+  padding: 16px 18px; border-bottom: 1px solid var(--border);
+}
+.set-hd-title { font-size: 15px; font-weight: 700; color: var(--ink); }
+.set-close {
+  margin-left: auto; display: grid; place-items: center;
+  width: 26px; height: 26px; border-radius: var(--r-sm); color: var(--ink-3);
+}
+.set-close:hover { background: var(--surface-3); color: var(--ink); }
+
+.set-body { padding: 8px 18px 20px; overflow-y: auto; flex: 1; }
+
+.set-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 11px 0; border-bottom: 1px solid var(--border);
+}
+.set-row-label { font-size: 13px; font-weight: 600; color: var(--ink-2); min-width: 0; }
+.set-row-hint { display: block; font-size: 11px; font-weight: 500; color: var(--ink-4); margin-top: 2px; line-height: 1.35; }
+.set-row-control { margin-left: auto; flex: none; }
+
+.set-seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--r-sm); overflow: hidden; }
+.set-seg-btn {
+  padding: 5px 10px; font-size: 12px; font-weight: 600;
+  color: var(--ink-3); background: var(--surface);
+}
+.set-seg-btn + .set-seg-btn { border-left: 1px solid var(--border-strong); }
+.set-seg-btn:hover { background: var(--surface-3); }
+.set-seg-btn.is-active { background: var(--accent); color: #fff; }
+
+.set-select {
+  border: 1px solid var(--border-strong); border-radius: var(--r-sm);
+  background: var(--surface); color: var(--ink-2);
+  font: inherit; font-size: 12px; font-weight: 600;
+  padding: 5px 8px; cursor: pointer;
+}
+
+.set-swatches { display: flex; gap: 6px; }
+.set-swatch {
+  width: 22px; height: 22px; border-radius: 50%;
+  border: 2px solid transparent; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+.set-swatch.is-active { border-color: var(--ink); }
+
+.set-divider { height: 1px; background: var(--border); margin: 14px 0; }
+
+/* ─── Phase 6: scope tabs, select mode, cleanup ─────────────── */
+
+.posts-tabs { flex-wrap: wrap; row-gap: 6px; }
+.posts-tab { display: inline-flex; align-items: center; gap: 6px; }
+.posts-tab-count {
+  font-family: var(--font-mono);
+  font-size: 10px; font-weight: 600;
+  padding: 1px 5px; border-radius: 999px;
+  background: var(--surface-3); color: var(--ink-3);
+}
+.posts-tab.active .posts-tab-count { background: rgba(255, 255, 255, 0.18); color: inherit; }
+
+/* The cleanup button carries a dot when there is actually something to clean up. */
+.posts-icon-btn { position: relative; }
+.posts-icon-btn.has-dot::after {
+  content: '';
+  position: absolute; top: 5px; right: 5px;
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--warn);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+/* ─── Selection ─────────────────────────────────────────────── */
+
+.post-select {
+  display: grid; place-items: center;
+  width: 26px; height: 26px; margin-top: 10px;
+  border-radius: var(--r-sm);
+  color: var(--ink-4);
+  flex: none;
+}
+.post-select:hover { background: var(--surface-3); color: var(--ink-2); }
+.post-select.is-on { color: var(--accent); }
+.post.is-selected { background: var(--accent-tint); }
+.post.is-selected:hover { background: var(--accent-tint); }
+
+/*
+ * The keyboard cursor is an *inset* ring, and the left bar is inside the border box too.
+ * `content-visibility: auto` on .post implies paint containment, which clips anything drawn
+ * outside the card — an outline would simply not be painted on most cards.
+ */
+.post.is-focused { box-shadow: inset 0 0 0 2px var(--accent-soft); }
+.post.is-focused::before {
+  content: '';
+  position: absolute; left: 0; top: 0; bottom: 0;
+  width: 3px; background: var(--accent);
+}
+
+.post.is-pending-unsave { background: var(--warn-bg); }
+.post.is-archived .post-author-name { color: var(--ink-3); }
+.post-tag.is-pending {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  border-color: var(--warn-border);
+}
+.post-action.is-warn { color: var(--warn); }
+.post-action.has-note { color: var(--accent); }
+
+/*
+ * Centred with auto margins between left:0 and right:0 rather than with
+ * `left: 50%; translateX(-50%)`. The transform trick looks the same but leaves the element
+ * only half the viewport to shrink-to-fit into, so the row wrapped onto two lines at any
+ * window width — the max-width below was never the binding constraint.
+ */
+.sel-bar {
+  position: fixed;
+  left: 0; right: 0; margin: 0 auto;
+  width: fit-content;
+  max-width: min(94vw, 980px);
+  bottom: 18px; z-index: 90;
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  box-shadow: var(--shadow-lg);
+  animation: sel-in 0.14s ease-out;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+@keyframes sel-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.sel-bar-count {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 700; color: var(--ink);
+  padding: 0 6px 0 8px;
+  white-space: nowrap;
+}
+.sel-bar-divider { width: 1px; height: 18px; background: var(--border); }
+.sel-bar-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 28px; padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  font-size: 12px; font-weight: 600; color: var(--ink-2);
+  white-space: nowrap;
+}
+.sel-bar-btn:hover:not(:disabled) { background: var(--surface-3); color: var(--ink); }
+.sel-bar-btn.is-active { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent-soft); }
+.sel-bar-btn:disabled { opacity: 0.45; cursor: default; }
+.sel-bar-btn.is-warn { color: var(--warn); border-color: var(--warn-border); }
+.sel-bar-btn.is-warn:hover:not(:disabled) { background: var(--warn-bg); color: var(--warn-ink); }
+.sel-bar-plain { font-size: 12px; font-weight: 600; color: var(--ink-3); padding: 0 8px; }
+.sel-bar-plain:hover { color: var(--ink); }
+.sel-bar-tagwrap { position: relative; }
+/* The bar is anchored to the bottom, so its popover has to open upwards. */
+.sel-bar-tagwrap .tag-popover { top: auto; bottom: 38px; right: auto; left: -8px; }
+
+/* ─── Notes ─────────────────────────────────────────────────── */
+
+.post-note {
+  display: flex; align-items: flex-start; gap: 7px;
+  margin-top: 10px; padding: 8px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent-soft);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  font-size: 12.5px; line-height: 1.45; color: var(--ink-2);
+  cursor: text;
+}
+.post-note:hover { border-left-color: var(--accent); }
+.post-note-icon { color: var(--ink-4); flex: none; margin-top: 2px; }
+.post-note-text { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; }
+.post-note-pencil { color: var(--ink-5); flex: none; margin-top: 2px; }
+.post-note:hover .post-note-pencil { color: var(--accent); }
+.post.read-collapse.is-read:not(.is-expanded) .post-note { display: none; }
+
+.post-note-edit { margin-top: 10px; }
+.post-note-edit textarea {
+  width: 100%;
+  border: 1.5px solid var(--accent-soft);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  padding: 8px 10px;
+  font-size: 12.5px; line-height: 1.45;
+  resize: vertical;
+}
+.post-note-edit textarea:focus { outline: 0; border-color: var(--accent); }
+.post-note-edit-actions {
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 6px;
+}
+.post-note-hint {
+  margin-right: auto;
+  font-family: var(--font-mono); font-size: 10px; color: var(--ink-4);
+}
+.post-note-btn {
+  font-size: 12px; font-weight: 600;
+  padding: 4px 10px; border-radius: var(--r-sm);
+  border: 1px solid var(--border-strong);
+  color: var(--ink-2);
+}
+.post-note-btn:hover { background: var(--surface-3); }
+.post-note-btn.is-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.post-note-btn.is-primary:hover { background: var(--accent-2); }
+
+/* ─── Side panels: multi-select rows, facets, views ─────────── */
+
+/* The per-tag editor is positioned against this panel, so it has to be the containing block. */
+.tags-panel { position: relative; }
+
+.tags-panel-hd-clear {
+  font-size: 10px; font-weight: 700;
+  letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--ink-4);
+  margin-left: auto; padding: 2px 6px;
+}
+.tags-panel-hd-clear:hover { color: var(--warn); }
+.tags-panel-hd-clear + .tags-panel-hd-add { margin-left: 0; }
+.tags-panel-filter { padding: 0 8px 6px; }
+.tags-panel-filter input {
+  width: 100%; height: 26px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  padding: 0 8px; font-size: 12px;
+}
+.tags-panel-filter input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+.tags-panel-empty { padding: 4px 10px 8px; font-size: 11px; line-height: 1.45; color: var(--ink-4); }
+
+.tag-row-check {
+  width: 13px; height: 13px; flex: none;
+  border-radius: 3px;
+  border: 1.5px solid var(--border-strong);
+  display: grid; place-items: center;
+  color: var(--accent);
+}
+.tag-row.active .tag-row-check { border-color: currentColor; }
+.tag-row-grip { display: none; color: var(--ink-5); cursor: grab; flex: none; }
+.tag-row.is-draggable:hover .tag-row-grip { display: inline-flex; }
+.tag-row.is-draggable:hover .tag-row-dot { display: none; }
+.tag-row.is-dragging { opacity: 0.4; }
+.tag-row-icon {
+  display: none; place-items: center;
+  width: 18px; height: 18px; border-radius: 4px;
+  color: var(--ink-4); flex: none;
+}
+.tag-row:hover .tag-row-icon { display: grid; }
+.tag-row-icon:hover { background: var(--surface); color: var(--accent); }
+
+.tag-mode {
+  display: flex; align-items: center; gap: 8px;
+  padding: 2px 10px 8px;
+}
+.tag-mode-label {
+  font-size: 10px; font-weight: 700;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--ink-4);
+}
+.tag-mode .set-seg-btn { padding: 3px 9px; font-size: 11px; }
+
+/* ─── Tag editor popover ───────────────────────────────────── */
+
+.tag-editor {
+  position: absolute;
+  left: 12px; right: 12px; top: 44px;
+  z-index: 30;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-lg);
+  padding: 10px;
+  animation: pop-in 0.12s ease-out;
+}
+.tag-editor-name {
+  width: 100%; height: 30px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  padding: 0 10px; font-size: 13px; font-weight: 600;
+}
+.tag-editor-name:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+.tag-editor-row { display: flex; gap: 4px; margin-top: 8px; align-items: center; }
+.tag-editor-row.is-split { gap: 6px; }
+.tag-editor-btn {
+  display: grid; place-items: center;
+  width: 24px; height: 24px; border-radius: var(--r-sm);
+  border: 1px solid var(--border-strong);
+  color: var(--ink-3);
+}
+.tag-editor-btn:hover { background: var(--surface-3); color: var(--ink); }
+.tag-editor-hint { margin-left: auto; font-family: var(--font-mono); font-size: 10px; color: var(--ink-4); }
+.tag-editor-merge {
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 8px; padding: 0 8px;
+  height: 28px;
+  border: 1px solid var(--border-strong); border-radius: var(--r-sm);
+  color: var(--ink-3);
+}
+.tag-editor-merge select {
+  flex: 1; min-width: 0;
+  border: 0; background: transparent; outline: 0;
+  font: inherit; font-size: 12px; font-weight: 600; color: var(--ink-2);
+  cursor: pointer;
+}
+.tag-editor-foot { display: flex; align-items: center; margin-top: 10px; }
+.tag-editor-del {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 12px; font-weight: 600; color: var(--warn);
+}
+.tag-editor-del:hover { text-decoration: underline; }
+.tag-editor-save {
+  margin-left: auto;
+  font-size: 12px; font-weight: 600;
+  background: var(--accent); color: #fff;
+  padding: 5px 12px; border-radius: var(--r-sm);
+}
+.tag-editor-save:hover { background: var(--accent-2); }
+
+/* ─── Staged-unsave banner ─────────────────────────────────── */
+
+.sp-warn-pill {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  margin: 10px 20px 0;
+  padding: 7px 12px;
+  border-radius: var(--r-sm);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn-ink);
+  font-size: 12px; font-weight: 600;
+}
+.sp-warn-pill-btn {
+  font-size: 11px; font-weight: 700;
+  padding: 3px 9px; border-radius: 999px;
+  border: 1px solid var(--warn-border);
+  color: var(--warn-ink);
+}
+.sp-warn-pill-btn:hover { background: var(--surface); }
+.sp-warn-pill > button:last-child { margin-left: auto; color: var(--warn-ink); padding: 2px; }
+
+/* ─── Cleanup panel rows ───────────────────────────────────── */
+
+.clean-row-title { display: inline-flex; align-items: center; gap: 6px; }
+.clean-row-actions { display: flex; gap: 6px; align-items: center; }
+.clean-btn {
+  font-size: 12px; font-weight: 600;
+  padding: 5px 10px; border-radius: var(--r-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface); color: var(--ink-2);
+  white-space: nowrap;
+}
+.clean-btn:hover:not(:disabled) { background: var(--surface-3); color: var(--ink); }
+.clean-btn:disabled { opacity: 0.5; cursor: default; }
+.clean-btn.is-warn { color: var(--warn); border-color: var(--warn-border); }
+.clean-btn.is-warn:hover:not(:disabled) { background: var(--warn-bg); color: var(--warn-ink); }
+.clean-none { font-family: var(--font-mono); font-size: 11px; color: var(--ink-4); }
+
+/* ─── Shortcut sheet ───────────────────────────────────────── */
+
+.keys-card {
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-lg);
+  width: 420px; max-width: 92vw;
+  overflow: hidden;
+}
+.keys-hd {
+  display: flex; align-items: center;
+  padding: 14px 16px; border-bottom: 1px solid var(--border);
+}
+.keys-hd-title {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 13px; font-weight: 700; color: var(--ink);
+}
+.keys-hd .set-close { margin-left: auto; }
+.keys-list { padding: 8px 16px 16px; }
+.keys-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 6px 0;
+}
+.keys-row .kbd { min-width: 68px; }
+.keys-row-label { font-size: 13px; color: var(--ink-2); }
+
+.search-clear-all {
+  font-size: 11px; color: var(--ink-3);
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.search-clear-all:hover { color: var(--warn); }
+.set-note {
+  font-size: 11px; font-family: var(--font-mono); color: var(--ink-4);
+  line-height: 1.5; margin-bottom: 6px;
+}
+.set-reset {
+  margin-top: 16px; font-size: 12px; color: var(--warn);
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.set-panel .sp-backup { border-top: 0; margin-top: 0; }

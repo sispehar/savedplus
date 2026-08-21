@@ -1,30 +1,44 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, type RefObject } from 'react'
 import { SPIcon } from './SPIcon'
 import type { PaletteEntry } from '../types/models'
 
-type ActiveTag = { id: string; label: string; palette: PaletteEntry }
+/**
+ * One active filter, as shown next to the result count.
+ *
+ * Generic on purpose: tags, authors, "untagged", the archive scope and the pending-unsave
+ * filter all render as the same chip, and each one knows how to remove itself. The chip row
+ * is the only place the whole filter state is visible, which is what keeps a persisted
+ * filter from looking like an empty library.
+ */
+export type FilterChip = {
+  key: string
+  label: string
+  icon?: 'tag' | 'users' | 'filter' | 'bookmark' | 'bookmark-x' | 'alert' | 'copy'
+  palette?: PaletteEntry
+  onRemove: () => void
+}
 
 type Props = {
   value: string
   onChange: (v: string) => void
-  activeTag: ActiveTag | null
-  onClearTag: () => void
+  chips: FilterChip[]
+  onClearAll: () => void
   onToggleUnread: () => void
   unreadOnly: boolean
   resultCount: number
   totalCount: number
   /** The shadow root we mount into — keydown listener attached here, not on window. */
   hostRoot: ShadowRoot | Document
+  /** Held by App so `/` can focus the box from anywhere. */
+  inputRef: RefObject<HTMLInputElement | null>
   onReindex?: () => void
   indexing?: boolean
 }
 
 export function SearchBar({
-  value, onChange, activeTag, onClearTag, onToggleUnread, unreadOnly,
-  resultCount, totalCount, hostRoot, onReindex, indexing,
+  value, onChange, chips, onClearAll, onToggleUnread, unreadOnly,
+  resultCount, totalCount, hostRoot, inputRef, onReindex, indexing,
 }: Props) {
-  const inputRef = useRef<HTMLInputElement>(null)
-
   useEffect(() => {
     const onKey = (e: Event) => {
       const ke = e as KeyboardEvent
@@ -41,9 +55,9 @@ export function SearchBar({
       window.removeEventListener('keydown', onKey)
       hostRoot.removeEventListener('keydown', onKey)
     }
-  }, [hostRoot])
+  }, [hostRoot, inputRef])
 
-  const hasFilter = value || activeTag || unreadOnly
+  const hasFilter = !!value || chips.length > 0 || unreadOnly
 
   return (
     <>
@@ -55,9 +69,9 @@ export function SearchBar({
             value={value}
             onChange={(e) => onChange(e.target.value)}
             placeholder={
-              activeTag
-                ? `Searching within #${activeTag.label}…`
-                : 'Search saved posts by author or text…'
+              chips.length > 0
+                ? 'Searching within your filters…'
+                : 'Search saved posts, notes and authors…'
             }
             spellCheck={false}
           />
@@ -76,22 +90,29 @@ export function SearchBar({
               {resultCount}
               <span style={{ color: 'var(--ink-4)' }}> of {totalCount}</span>
             </span>
-            {activeTag && (
+            {chips.map((chip) => (
               <span
+                key={chip.key}
                 className="filter-chip"
-                style={{
-                  background: activeTag.palette.bg,
-                  borderColor: activeTag.palette.border,
-                  color: activeTag.palette.ink,
-                }}
+                style={chip.palette ? {
+                  background: chip.palette.bg,
+                  borderColor: chip.palette.border,
+                  color: chip.palette.ink,
+                } : undefined}
               >
-                <span className="post-tag-dot" style={{ background: activeTag.palette.color }} />
-                {activeTag.label}
-                <button className="filter-chip-x" onClick={onClearTag} aria-label="Clear tag filter">
+                {chip.palette
+                  ? <span className="post-tag-dot" style={{ background: chip.palette.color }} />
+                  : chip.icon && <SPIcon name={chip.icon} size={10} stroke={2.2} />}
+                {chip.label}
+                <button
+                  className="filter-chip-x"
+                  onClick={chip.onRemove}
+                  aria-label={`Remove the ${chip.label} filter`}
+                >
                   <SPIcon name="x" size={9} stroke={2.8} />
                 </button>
               </span>
-            )}
+            ))}
           </>
         ) : (
           <span style={{ color: 'var(--ink-4)' }}>
@@ -120,6 +141,12 @@ export function SearchBar({
             </span>
           )}
         </button>
+        {/* Two or more filters is where clearing them one chip at a time gets tedious. */}
+        {chips.length + (value ? 1 : 0) > 1 && (
+          <button type="button" className="search-clear-all" onClick={onClearAll}>
+            clear all
+          </button>
+        )}
         <span className="search-hint">
           indexed locally
           {onReindex && (
@@ -135,7 +162,7 @@ export function SearchBar({
                   fontFamily: 'inherit',
                   cursor: indexing ? 'not-allowed' : 'pointer',
                 }}
-                title="Wipe local cache and re-scrape from LinkedIn"
+                title="Re-scan every saved post from LinkedIn. Tags, read marks and notes are kept."
               >
                 {indexing ? 'indexing…' : 're-index'}
               </button>

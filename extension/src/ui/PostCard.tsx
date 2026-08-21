@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { SPIcon } from './SPIcon'
 import { TagPopover } from './TagPopover'
 import { spGetPalette, type TagColorMode } from './palette'
@@ -7,6 +7,9 @@ import type { StoredPost, Tag, Avatar, Thumbnail } from '../types/models'
 
 export type Density = 'compact' | 'regular'
 export type ReadStyle = 'dim' | 'strike' | 'collapse' | 'badge'
+
+/** Which inline editor is open on this card. Owned by App, so the keyboard can open them. */
+export type CardEditor = 'tags' | 'notes'
 
 type Props = {
   post: StoredPost
@@ -22,6 +25,15 @@ type Props = {
   onSelectTag: (tagId: string) => void
   onExpand: (postId: string) => void
   expanded: boolean
+  editor: CardEditor | null
+  onOpenEditor: (postId: string, kind: CardEditor | null) => void
+  onSetNotes: (postId: string, notes: string) => void
+  onStageUnsave: (postId: string, on: boolean) => void
+  selectMode: boolean
+  selected: boolean
+  onToggleSelect: (postId: string, range: boolean) => void
+  /** Keyboard cursor. Rendered as an inset ring — see the note in components.css. */
+  focused: boolean
 }
 
 function PostAvatar({ avatar, isCompany, size = 48 }: { avatar: Avatar; isCompany: boolean; size?: number }) {
@@ -77,15 +89,54 @@ function PostThumb({ thumbnail }: { thumbnail: Thumbnail }) {
   )
 }
 
-export function PostCard({
+/**
+ * The note editor.
+ *
+ * Mounted only while open and keyed on the post, so the draft starts from what's stored and
+ * an abandoned draft can't leak onto the next post. Escape is handled here and stopped from
+ * propagating, so it cancels this editor rather than reaching the global handler.
+ */
+function NoteEditor({
+  initial, onSave, onCancel,
+}: { initial: string; onSave: (text: string) => void; onCancel: () => void }) {
+  const [draft, setDraft] = useState(initial)
+  return (
+    <div className="post-note-edit" onClick={(e) => e.stopPropagation()}>
+      <textarea
+        autoFocus
+        value={draft}
+        placeholder="Why you saved this, what to do with it…"
+        rows={3}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') { e.stopPropagation(); onCancel() }
+          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onSave(draft) }
+        }}
+      />
+      <div className="post-note-edit-actions">
+        {/* ↵ and ⏎ are both absent from the mono subset we ship, and render as tofu. */}
+        <span className="post-note-hint">⌘ Enter to save</span>
+        <button type="button" className="post-note-btn" onClick={onCancel}>Cancel</button>
+        <button type="button" className="post-note-btn is-primary" onClick={() => onSave(draft)}>
+          Save note
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function PostCardImpl({
   post, tags, query, density, readStyle, tagColorMode,
   onToggleRead, onAddTag, onRemoveTag, onCreateTag, onSelectTag, onExpand, expanded,
+  editor, onOpenEditor, onSetNotes, onStageUnsave,
+  selectMode, selected, onToggleSelect, focused,
 }: Props) {
-  const [popoverOpen, setPopoverOpen] = useState(false)
-
   const postTags = post.tagIds
     .map((id) => tags.find((t) => t.id === id))
     .filter((t): t is Tag => Boolean(t))
+
+  const popoverOpen = editor === 'tags'
+  const pending = !!post.pendingUnsave
 
   const classes = [
     'post',
@@ -94,6 +145,10 @@ export function PostCard({
     post.isRead ? 'is-read' : '',
     expanded ? 'is-expanded' : '',
     popoverOpen ? 'has-popover' : '',
+    selected ? 'is-selected' : '',
+    focused ? 'is-focused' : '',
+    pending ? 'is-pending-unsave' : '',
+    post.archivedAt ? 'is-archived' : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -111,7 +166,7 @@ export function PostCard({
   const avatarSize = density === 'compact' ? 36 : 48
 
   return (
-    <article className={classes}>
+    <article className={classes} data-sp-post-id={post.id}>
       <div className="post-actions">
         <button
           className={'post-action ' + (post.isRead ? 'is-read' : '')}
@@ -123,13 +178,29 @@ export function PostCard({
         </button>
         <button
           className={'post-action ' + (popoverOpen ? 'is-active' : '')}
-          onClick={() => setPopoverOpen((o) => !o)}
+          onClick={() => onOpenEditor(post.id, popoverOpen ? null : 'tags')}
           title="Add tags"
           aria-label="Add tags"
         >
           <SPIcon name="tag" size={14} stroke={1.8} />
         </button>
+        <button
+          className={'post-action ' + (editor === 'notes' ? 'is-active' : '') + (post.notes ? ' has-note' : '')}
+          onClick={() => onOpenEditor(post.id, editor === 'notes' ? null : 'notes')}
+          title={post.notes ? 'Edit note' : 'Add a note'}
+          aria-label={post.notes ? 'Edit note' : 'Add a note'}
+        >
+          <SPIcon name="note" size={14} stroke={1.8} />
+        </button>
         <div className="post-action-divider" />
+        <button
+          className={'post-action ' + (pending ? 'is-warn' : '')}
+          onClick={() => onStageUnsave(post.id, !pending)}
+          title={pending ? 'Cancel the pending unsave' : 'Unsave on LinkedIn (staged, applied later)'}
+          aria-label={pending ? 'Cancel the pending unsave' : 'Unsave on LinkedIn'}
+        >
+          <SPIcon name="bookmark-x" size={14} stroke={1.8} />
+        </button>
         <a
           href={post.permalink}
           target="_blank"
@@ -148,12 +219,25 @@ export function PostCard({
           postTagIds={post.tagIds}
           onToggleTag={handleToggleTag}
           onCreateTag={handleCreateAndAdd}
-          onClose={() => setPopoverOpen(false)}
+          onClose={() => onOpenEditor(post.id, null)}
           tagColorMode={tagColorMode}
         />
       )}
 
       <div className="post-row">
+        {selectMode && (
+          <button
+            className={'post-select ' + (selected ? 'is-on' : '')}
+            // Shift-click extends the range; the handler needs the raw modifier state.
+            onClick={(e) => { e.stopPropagation(); onToggleSelect(post.id, e.shiftKey) }}
+            role="checkbox"
+            aria-checked={selected}
+            aria-label={selected ? 'Deselect post' : 'Select post'}
+            title="Select (shift-click for a range)"
+          >
+            <SPIcon name={selected ? 'check-square' : 'square'} size={17} stroke={1.7} />
+          </button>
+        )}
         <PostAvatar avatar={post.avatar} isCompany={post.isCompany} size={avatarSize} />
         <div className="post-meta">
           <div className="post-author">
@@ -205,7 +289,27 @@ export function PostCard({
         </div>
       )}
 
-      {(postTags.length > 0 || post.isRead) && (
+      {editor === 'notes' ? (
+        <NoteEditor
+          key={post.id}
+          initial={post.notes ?? ''}
+          onSave={(text) => { onSetNotes(post.id, text); onOpenEditor(post.id, null) }}
+          onCancel={() => onOpenEditor(post.id, null)}
+        />
+      ) : post.notes ? (
+        <div
+          className="post-note"
+          onClick={() => onOpenEditor(post.id, 'notes')}
+          role="button"
+          title="Edit note"
+        >
+          <SPIcon name="note" size={12} stroke={1.9} className="post-note-icon" />
+          <span className="post-note-text">{spHighlight(post.notes, query)}</span>
+          <SPIcon name="pencil" size={11} stroke={1.9} className="post-note-pencil" />
+        </div>
+      ) : null}
+
+      {(postTags.length > 0 || post.isRead || pending || !!post.unsaveError) && (
         <div className="post-tags-row">
           {postTags.map((t) => {
             const p = spGetPalette(t, tagColorMode)
@@ -236,6 +340,25 @@ export function PostCard({
               </span>
             )
           })}
+          {pending && (
+            <span
+              className="post-tag is-pending"
+              title={post.unsaveError
+                ? `Still saved on LinkedIn — ${post.unsaveError}`
+                : 'Staged to unsave on LinkedIn. Nothing happens until you apply it.'}
+            >
+              <SPIcon name="bookmark-x" size={9} stroke={2.4} />
+              {post.unsaveError ? 'Unsave failed' : 'Unsave pending'}
+              <span
+                className="post-tag-x"
+                onClick={(e) => { e.stopPropagation(); onStageUnsave(post.id, false) }}
+                title="Keep this post saved"
+                role="button"
+              >
+                <SPIcon name="x" size={8} stroke={2.6} />
+              </span>
+            </span>
+          )}
           {post.isRead && (
             <span
               className="post-tag"
@@ -265,3 +388,10 @@ export function PostCard({
     </article>
   )
 }
+
+/**
+ * Memoized because a library this size re-renders the whole revealed window otherwise —
+ * every keystroke in the search box, every `j`, every selection click. The props are all
+ * primitives or stable callbacks from App, so the default shallow compare is enough.
+ */
+export const PostCard = memo(PostCardImpl)

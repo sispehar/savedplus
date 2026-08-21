@@ -5,6 +5,7 @@ import {
   onPopupStateChange,
   type SpStats,
 } from '../lib/extensionState'
+import { SPIcon } from '../ui/SPIcon'
 
 const SAVED_URL = 'https://www.linkedin.com/my-items/saved-posts/'
 
@@ -24,10 +25,24 @@ function formatRelativeAgo(ts: number, now: number): string {
   return `${y}y ago`
 }
 
+/** Tagged and Tags sit next to each other and read alike, so each figure says what it counts. */
+const FIGURES: Array<{ key: keyof SpStats; label: string; hint: string }> = [
+  { key: 'total', label: 'Saved', hint: 'Saved posts indexed' },
+  { key: 'unread', label: 'Unread', hint: 'Not yet marked read' },
+  { key: 'tagged', label: 'Tagged', hint: 'Posts carrying at least one tag' },
+  { key: 'tagCount', label: 'Tags', hint: 'Tags you have created' },
+]
+
 export function Popup() {
   const [disabled, setDisabledState] = useState<boolean | null>(null)
-  const [stats, setStats] = useState<SpStats | null>(null)
+  // undefined while storage is still answering, null once it confirms nothing is indexed.
+  // Worth the extra state: the two look different, and treating "loading" as "empty" means
+  // every popup open flashes the first-run copy before the figures land.
+  const [stats, setStats] = useState<SpStats | null | undefined>(undefined)
   const [lastIndexedAt, setLastIndexedAtState] = useState<number | null>(null)
+  // Frozen at open time — calling Date.now() during render is impure, and the popup's
+  // lifetime is far shorter than the resolution of the "3h ago" text anyway.
+  const [now] = useState(() => Date.now())
 
   useEffect(() => {
     void (async () => {
@@ -66,49 +81,95 @@ export function Popup() {
   const isLoading = disabled === null
   const enabled = !disabled
 
+  const indexed = stats !== null
+  const total = stats?.total ?? 0
+  const read = stats ? Math.max(0, stats.total - stats.unread) : 0
+  const readPct = total > 0 ? Math.round((read / total) * 100) : 0
+
   return (
-    <>
-      <div className="sp-popup-hd">
-        <div>
-          <div className="sp-popup-title">SavedPlus</div>
-          <div className="sp-popup-sub">{enabled ? 'Active' : 'Disabled'}</div>
+    <div className="pop" data-paused={!enabled}>
+      <div className="pop-hd">
+        <span className="pop-dot" />
+        <div className="pop-id">
+          <div className="pop-name">SavedPlus</div>
+          <div className="pop-state">{enabled ? 'Active on LinkedIn' : 'Paused on LinkedIn'}</div>
         </div>
-        <label className="sp-toggle" title={enabled ? 'Disable on LinkedIn' : 'Enable on LinkedIn'}>
+        <label
+          className="pop-switch"
+          title={enabled ? 'Turn SavedPlus off on LinkedIn' : 'Turn SavedPlus on for LinkedIn'}
+        >
           <input
             type="checkbox"
             checked={enabled}
             disabled={isLoading}
             onChange={onToggle}
+            aria-label={enabled ? 'Turn SavedPlus off on LinkedIn' : 'Turn SavedPlus on for LinkedIn'}
           />
-          <span className="sp-toggle-track" />
-          <span className="sp-toggle-thumb" />
+          <span className="pop-track" />
+          <span className="pop-thumb" />
         </label>
       </div>
 
-      <div className="sp-stats">
-        <div className="sp-stat"><span className="sp-stat-label">Saved</span><span className="sp-stat-value">{stats?.total ?? '—'}</span></div>
-        <div className="sp-stat"><span className="sp-stat-label">Unread</span><span className="sp-stat-value">{stats?.unread ?? '—'}</span></div>
-        <div className="sp-stat"><span className="sp-stat-label">Tagged</span><span className="sp-stat-value">{stats?.tagged ?? '—'}</span></div>
-        <div className="sp-stat"><span className="sp-stat-label">Tags</span><span className="sp-stat-value">{stats?.tagCount ?? '—'}</span></div>
-      </div>
+      {/* Before the first index there are no readings to show, so the band carries the
+          invitation to press the button below it instead of four empty dashes. */}
+      {indexed ? (
+        <div className="pop-ledger">
+          {FIGURES.map((f) => (
+            <div className="pop-fig" key={f.key} title={f.hint}>
+              <span className="pop-fig-v" data-empty={stats?.[f.key] === undefined}>
+                {stats?.[f.key] ?? '—'}
+              </span>
+              <span className="pop-fig-k">{f.label}</span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="pop-ledger pop-invite">
+          Open your saved posts once and SavedPlus will index them.
+        </p>
+      )}
 
-      <div className="sp-last-indexed">
-        {lastIndexedAt
-          ? `Last indexed ${formatRelativeAgo(lastIndexedAt, Date.now())}`
-          : 'Never indexed'}
-      </div>
-
-      <button className="sp-btn sp-btn-primary" onClick={onOpenSavedPosts}>
-        Open Saved Posts
-      </button>
-      <button
-        className="sp-btn"
-        onClick={onReindex}
-        disabled={isLoading || !enabled}
-        title={!enabled ? 'Enable SavedPlus first' : 'Wipe local cache and re-scrape from LinkedIn'}
+      <div
+        className="pop-read"
+        role="progressbar"
+        aria-label="Saved posts read"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={readPct}
+        title={total > 0 ? `${read} of ${total} read (${readPct}%)` : 'Nothing indexed yet'}
       >
-        Re-index
-      </button>
-    </>
+        {/* A sub-1% fill rounds down to nothing, so keep a visible tick once anything is read. */}
+        <span
+          className="pop-read-fill"
+          style={{ width: `${readPct}%`, minWidth: read > 0 ? 4 : 0 }}
+        />
+      </div>
+
+      <div className="pop-act">
+        <button className="pop-open" onClick={onOpenSavedPosts}>
+          Open saved posts
+          <SPIcon name="arrow-right" size={15} stroke={2} />
+        </button>
+        <div className="pop-foot">
+          {/* Nothing to re-do before the first index — the button above already does it. */}
+          {indexed && (
+            <button
+              className="pop-reindex"
+              onClick={onReindex}
+              disabled={isLoading || !enabled}
+              title={enabled
+                ? 'Re-scan every saved post from LinkedIn. Tags, read marks and notes are kept.'
+                : 'Turn SavedPlus on to re-index'}
+            >
+              <SPIcon name="refresh" size={14} />
+              Re-index
+            </button>
+          )}
+          <span className="pop-stamp">
+            {lastIndexedAt ? `Indexed ${formatRelativeAgo(lastIndexedAt, now)}` : 'Not indexed yet'}
+          </span>
+        </div>
+      </div>
+    </div>
   )
 }

@@ -1,0 +1,91 @@
+{
+  "data": {
+    "data": {
+      "searchDashClustersByAll": {
+        "metadata": {
+          "totalResultCount": 10,
+          "paginationToken": "dXJuOmxpOmFjdGl2aXR5Ojc0NzYyOTAwNjU5NTUxMjMyMDAtMTc4MjQ4ODg0NDg3OQ==",
+          "$type": "com.linkedin.voyager.dash.search.SearchClusterCollectionMetadata"
+        },
+        "paging": { "count": 10, "start": 20, "total": 10, "$type": "com.linkedin.restli.common.CollectionMetadata" },
+        "$type": "com.linkedin.c293aa010e51bae32433eeb13b1682fa"
+      }
+    }
+  },
+  "included": [
+    {
+      "saved": true,
+      "entityUrn": "urn:li:fsd_saveState:(SAVE,urn:li:activity:7476339527410765824)",
+      "$type": "com.linkedin.voyager.dash.feed.SaveState"
+    },
+    {
+      "entityUrn": "urn:li:fsd_profile:ACoAAAQH3lsBS-qbow4PhSE0jl1o_ssnfCWnzvY",
+      "$type": "com.linkedin.voyager.dash.identity.profile.Profile"
+    },
+    {
+      "template": "CONTENT_B",
+      "trackingUrn": "urn:li:activity:7476339527410765824",
+      "title": { "text": "Bruno Skvorc", "accessibilityText": "View Bruno Skvorc’s profile", "$type": "com.linkedin.voyager.dash.common.text.TextViewModel" },
+      "entityUrn": "urn:li:fsd_entityResultViewModel:(urn:li:activity:7476339527410765824,SEARCH_SRP,DEFAULT)",
+      "primarySubtitle": { "text": "Staff Software Engineer | Lindy.ai", "$type": "com.linkedin.voyager.dash.common.text.TextViewModel" },
+      "badgeText": { "text": "• 2nd", "$type": "com.linkedin.voyager.dash.common.text.TextViewModel" },
+      "summary": { "text": "How we saved 200k USD per month at Lindy by moving from Claude to Deepseek\n\nhttps://lnkd.in/d8trTjhg", "$type": "com.linkedin.voyager.dash.common.text.TextViewModel" },
+      "image": {
+        "attributes": [
+          { "detailData": { "nonEntityProfilePicture": { "vectorImage": {
+            "artifacts": [ { "width": 100, "fileIdentifyingUrlPathSegment": "https://media.licdn.com/dms/image/v2/D4D03AQHiAhdARnve3w/profile-displayphoto-scale_100_100/x/0/1769800268019?e=1787184000", "height": 100 } ],
+            "rootUrl": "" } } } }
+        ],
+        "accessibilityText": "Bruno Skvorc",
+        "$type": "com.linkedin.voyager.dash.common.image.ImageViewModel"
+      },
+      "secondarySubtitle": { "text": "1mo •  ", "accessibilityText": "1mo Visible to everyone", "$type": "com.linkedin.voyager.dash.common.text.TextViewModel" },
+      "entityEmbeddedObject": {
+        "image": { "attributes": [ { "detailData": { "vectorImage": {
+          "artifacts": [
+            { "width": 160, "fileIdentifyingUrlPathSegment": "160/B4DZ8FLIA0GkAU-/0/1782498231042?e=1786395600", "height": 90 },
+            { "width": 480, "fileIdentifyingUrlPathSegment": "480/B4DZ8FLIA0GkAY-/0/1782498230797?e=1786395600", "height": 270 }
+          ],
+          "rootUrl": "https://media.licdn.com/dms/image/sync/v2/D4D27AQHtH7y7cTyJpw/articleshare-shrink_" } } } ] },
+        "showPlayButton": false,
+        "title": { "text": "Migrating from Claude to DeepSeek | Lindy", "$type": "com.linkedin.voyager.dash.common.text.TextViewModel" },
+        "primarySubtitle": { "text": "lindy.ai", "$type": "com.linkedin.voyager.dash.common.text.TextViewModel" },
+        "$type": "com.linkedin.voyager.dash.search.EntityEmbeddedObject"
+      },
+      "navigationUrl": "https://www.linkedin.com/feed/update/urn:li:activity:7476339527410765824?updateEntityUrn=x",
+      "$type": "com.linkedin.voyager.dash.search.EntityResultViewModel",
+      "actorTrackingUrn": "urn:li:member:67624539"
+    },
+    {
+      "template": "CONTENT_A",
+      "trackingUrn": "urn:li:activity:7478839980631719936",
+      "title": { "text": "Splunk", "accessibilityText": "View company: Splunk", "$type": "com.linkedin.voyager.dash.common.text.TextViewModel" },
+      "entityUrn": "urn:li:fsd_entityResultViewModel:(urn:li:activity:7478839980631719936,SEARCH_SRP,DEFAULT)",
+      "primarySubtitle": { "text": "799K followers", "$type": "com.linkedin.voyager.dash.common.text.TextViewModel" },
+      "badgeText": null,
+      "summary": { "text": "Spoiler alert: We’re not just observing traditional application activity anymore. \n\nMulti-agent systems introduce non-deterministic execution, tool chaining, and distributed decision-making.", "$type": "com.linkedin.voyager.dash.common.text.TextViewModel" },
+      "image": { "attributes": [ { "detailData": { "nonEntityCompanyLogo": { "vectorImage": {
+        "artifacts": [ { "width": 100, "fileIdentifyingUrlPathSegment": "https://media.licdn.com/dms/image/v2/D560BAQFaPKgGEnG4yA/company-logo_100_100/x/0/1779292233335/splunk_logo?e=1787184000", "height": 100 } ],
+        "rootUrl": "" } } } } ] },
+      "secondarySubtitle": { "text": "1mo •  ", "accessibilityText": "1mo Visible to everyone", "$type": "com.linkedin.voyager.dash.common.text.TextViewModel" },
+      "entityEmbeddedObject": { "image": null, "title": null, "primarySubtitle": null, "showPlayButton": false, "$type": "com.linkedin.voyager.dash.search.EntityEmbeddedObject" },
+      "navigationUrl": "https://www.linkedin.com/feed/update/urn:li:activity:7478839980631719936?updateEntityUrn=y",
+      "$type": "com.linkedin.voyager.dash.search.EntityResultViewModel",
+      "actorTrackingUrn": "urn:li:company:20226"
+    },
+    {
+      "template": "CONTENT_B",
+      "trackingUrn": "urn:li:activity:7483155561740468224",
+      "title": { "text": "Ziga Humar", "$type": "com.linkedin.voyager.dash.common.text.TextViewModel" },
+      "entityUrn": "urn:li:fsd_entityResultViewModel:(urn:li:activity:7483155561740468224,SEARCH_SRP,DEFAULT)",
+      "primarySubtitle": { "text": "CISSP, SIEM specialist", "$type": "com.linkedin.voyager.dash.common.text.TextViewModel" },
+      "badgeText": { "text": "• 1st", "$type": "com.linkedin.voyager.dash.common.text.TextViewModel" },
+      "summary": { "text": "The app we used for monitoring data sources in Splunk went premium this year.\n  \nNothing against the developers, they should get paid for their work.", "$type": "com.linkedin.voyager.dash.common.text.TextViewModel" },
+      "image": { "attributes": [] },
+      "secondarySubtitle": { "text": "2w •  ", "accessibilityText": "2w Visible to everyone", "$type": "com.linkedin.voyager.dash.common.text.TextViewModel" },
+      "navigationUrl": "https://www.linkedin.com/feed/update/urn:li:activity:7483155561740468224?updateEntityUrn=z",
+      "$type": "com.linkedin.voyager.dash.search.EntityResultViewModel",
+      "actorTrackingUrn": "urn:li:member:24802376"
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Feed | LinkedIn</title>
+<style>
+  body { margin:0; font-family: system-ui, sans-serif; background:#f4f2ee; }
+  main { max-width:560px; margin:0 auto; padding:24px 0; }
+  .update { background:#fff; border:1px solid #e0dfdc; border-radius:8px; margin-bottom:16px; padding:14px; position:relative; }
+  .more { position:absolute; top:10px; right:10px; }
+  .menu { position:absolute; top:34px; right:10px; background:#fff; border:1px solid #d0cfcc; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.14); padding:6px; min-width:180px; }
+  .menu[hidden] { display:none; }
+  .item { padding:8px 10px; border-radius:6px; cursor:pointer; font-size:14px; }
+  .item:hover { background:#f0efec; }
+</style>
+</head>
+<body>
+<header>LinkedIn nav</header>
+<main id="feed"></main>
+
+<script>
+/*
+ * Stand-in for LinkedIn's feed. Mirrors what the real probe showed: the Save control is a
+ * div[role="menuitem"] whose only usable signals are its role and its visible label — the
+ * classes are build hashes and there is no data-view-name or aria-label. The post's URN
+ * lives on an ancestor attribute, which is how the extension maps a click to a post.
+ */
+const POSTS = [
+  { urn: 'urn:li:activity:7489889203133001729', author: 'Martin Fowler', text: 'When I need to feed an LLM a lot of context, I can write it myself, or I can get an LLM to interview me for it.' },
+  { urn: 'urn:li:activity:7489013847112318976', author: 'Addy Osmani', text: 'Shipping less JavaScript is still the highest-leverage performance work available to most teams.' },
+];
+
+// Hash-like class names, exactly as the real UI produces them.
+const HASH = '_45ea2244 _170beb9c b51c7b07 _537769e5 b54d46b8 _7a3ffd47';
+
+const feed = document.getElementById('feed');
+for (const p of POSTS) {
+  const el = document.createElement('div');
+  el.className = 'update';
+  // The URN is only reachable via an ancestor attribute — no id, no data-view-name.
+  el.setAttribute('data-urn', p.urn);
+  el.innerHTML = `
+    <div>
+      <a href="https://www.linkedin.com/in/${p.author.toLowerCase().replace(/\W+/g, '-')}">
+        <img alt="${p.author}" src="https://media.licdn.com/dms/image/fake.jpg" width="40" height="40">
+      </a>
+      <strong>${p.author}</strong>
+      <p>${p.text}</p>
+    </div>
+    <button class="more ${HASH}" aria-label="Open options">…</button>
+    <div class="menu" hidden>
+      <div role="menuitem" tabindex="0" class="${HASH}" componentkey="${p.urn}-save"><div>Save</div></div>
+      <div role="menuitem" tabindex="0" class="${HASH}"><div>Copy link to post</div></div>
+      <div role="menuitem" tabindex="0" class="${HASH}"><div>Not interested</div></div>
+    </div>`;
+  feed.appendChild(el);
+
+  const menu = el.querySelector('.menu');
+  el.querySelector('.more').addEventListener('click', () => { menu.hidden = !menu.hidden; });
+
+  const saveItem = menu.querySelector('[role="menuitem"]');
+  saveItem.addEventListener('click', () => {
+    // LinkedIn flips the label and tears the menu down straight away — which is why the
+    // extension reads the DOM synchronously in a capture-phase listener.
+    const label = saveItem.firstElementChild;
+    label.textContent = label.textContent === 'Save' ? 'Unsave' : 'Save';
+    menu.hidden = true;
+  });
+}
+window.__spFeedReady = true;
+</script>
+</body>
+</html>

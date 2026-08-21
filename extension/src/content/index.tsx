@@ -1,167 +1,188 @@
-import { createRoot, type Root } from 'react-dom/client'
-import { App } from '../ui/App'
-import { getDisabled, onDisabledChange } from '../lib/extensionState'
-import {
-  applyHostMode,
-  ensureHost,
-  findLayout,
-  hideLeftRail,
-  isSavedPostsUrl,
-  removeHost,
-  restoreNative,
-  stashCenterSection,
-} from './mount'
+/**
+ * Content-script router.
+ *
+ * This file runs in every frame of every linkedin.com page, so it stays deliberately tiny:
+ * URL watching, the enabled/disabled flag, deciding which frame owns the shell, and a lazy
+ * import of the app bundle when — and only when — this frame is the one that mounts.
+ */
 
-let reactRoot: Root | null = null
-let mutated: HTMLElement[] = []
-let hostEl: HTMLElement | null = null
-let attachAttempts = 0
-const MAX_ATTACH_ATTEMPTS = 40
-const ATTACH_RETRY_MS = 150
-let attachTimer: number | null = null
-// Mirrored from chrome.storage.local — when true the extension stays unmounted and
-// LinkedIn's native saved-posts view is visible. Toggled from the popup.
+import { getDisabled, onDisabledChange } from '../lib/extensionState'
+import { hostNeedsMount, isSavedPostsRoute, isTopFrame, shouldMountHere } from './shared'
+
+performance.mark('sp:boot')
+
+type AppModule = typeof import('./bootstrap')
+
+let appMod: AppModule | null = null
+let appLoading: Promise<AppModule> | null = null
+let saveHookLoaded = false
 let disabled = false
 
-/** Switch between 'overlay' (LinkedIn visible, host invisible — for first-time indexing
- *  and manual re-index) and 'shell' (LinkedIn hidden, host owns the column — post-onboarding). */
-function setLayoutMode(mode: 'overlay' | 'shell') {
-  if (mode === 'shell') {
-    const { leftRail, centerSection } = findLayout()
-    if (hostEl) applyHostMode(hostEl, 'full-shell')
-    const hiddenRail = hideLeftRail(leftRail)
-    const stashedSection = stashCenterSection(centerSection)
-    mutated = [hiddenRail, stashedSection].filter((x): x is HTMLElement => !!x)
-  } else {
-    if (hostEl) applyHostMode(hostEl, 'modal-only')
-    restoreNative(mutated)
-    mutated = []
+// Read the flag in parallel with fetching the app chunk rather than gating on it. Mounting
+// still waits for the answer (below) so a disabled tab never flashes the shell.
+const disabledReady = getDisabled()
+  .then((d) => { disabled = d })
+  .catch(() => { /* storage unavailable — treat as enabled */ })
+
+function loadApp(): Promise<AppModule> {
+  if (!appLoading) {
+    appLoading = import('./bootstrap').then((m) => {
+      appMod = m
+      performance.mark('sp:chunk-loaded')
+      return m
+    })
   }
+  return appLoading
 }
 
-function mount() {
-  if (disabled) return
-  const { main, centerSection, adAside } = findLayout()
-  if (!main || !centerSection) {
-    if (attachAttempts++ < MAX_ATTACH_ATTEMPTS) {
-      attachTimer = window.setTimeout(mount, ATTACH_RETRY_MS)
-    }
-    return
-  }
-
-  attachAttempts = 0
-  if (attachTimer != null) {
-    clearTimeout(attachTimer)
-    attachTimer = null
-  }
-
-  const target = ensureHost(main, adAside)
-  if (!target) return
-  hostEl = target.host
-
-  if (!reactRoot) {
-    reactRoot = createRoot(target.reactContainer)
-  }
-  reactRoot.render(<App hostRoot={target.shadowRoot} setLayoutMode={setLayoutMode} />)
-
-  console.info('[SavedPlus] mounted on /my-items/saved-posts/')
-}
-
-function unmount() {
-  if (reactRoot) {
-    reactRoot.unmount()
-    reactRoot = null
-  }
-  restoreNative(mutated)
-  mutated = []
-  removeHost()
-  hostEl = null
-}
-
-function reconcileToUrl() {
-  // Each reconcile gets a fresh retry budget. Without this, attachAttempts accumulates
-  // across SPA navigations (e.g., feed → saved-posts → feed → saved-posts) and the
-  // counter eventually exceeds MAX_ATTACH_ATTEMPTS so no future mounts can happen.
-  if (attachTimer != null) {
-    clearTimeout(attachTimer)
-    attachTimer = null
-  }
-  attachAttempts = 0
-  if (disabled || !isSavedPostsUrl()) unmount()
-  else mount()
-}
-
-const SAVED_PATH_RE = /^\/my-items\/saved-posts\/?$/
-
-function handleNavTransition(prevHref: string): void {
-  // LinkedIn quirk: clicking the "Saved items" link from the feed updates location.href
-  // and document.title via pushState but the SPA router never actually mounts the
-  // saved-posts layout (verified via playwright — <main> stays as feed content even
-  // after 8s, zero saved-posts artifacts in the document). A full reload gets us the
-  // server-rendered saved-posts page our scraper depends on.
+/**
+ * Save-time capture, on every LinkedIn page. Separate from the app bundle and React-free,
+ * so a feed page pays a couple of kilobytes rather than the whole UI.
+ */
+async function ensureSaveHook(): Promise<void> {
+  await disabledReady
+  if (disabled || saveHookLoaded) return
+  saveHookLoaded = true
   try {
-    const prevPath = new URL(prevHref).pathname
-    if (isSavedPostsUrl() && !SAVED_PATH_RE.test(prevPath)) {
-      location.reload()
+    const { installSaveHook } = await import('../capture/saveHook')
+    installSaveHook()
+  } catch (err) {
+    console.error('[SavedPlus] save hook failed to load:', err)
+  }
+}
+
+let syncing: Promise<void> | null = null
+
+/**
+ * Bring this frame in line with what the route and frame ownership currently say.
+ *
+ * Ownership is not settled once per navigation: LinkedIn swaps its interop frame in after
+ * the top document has already claimed the route, so a frame that legitimately mounted a
+ * moment ago has to hand the shell back. Both the URL watcher and the mount survivor come
+ * through here, and concurrent callers share one attempt.
+ */
+function syncMountState(): Promise<void> {
+  if (syncing) return syncing
+  syncing = (async () => {
+    await disabledReady
+
+    if (disabled || !isSavedPostsRoute()) {
+      stopMountSurvivor()
+      appMod?.unmount()
       return
     }
-  } catch { /* malformed prev URL — skip the reload check */ }
-  queueMicrotask(reconcileToUrl)
+
+    // Observe regardless of which frame ends up owning the shell — the mutation that
+    // hands ownership over is exactly the one we'd otherwise sleep through.
+    startMountSurvivor()
+
+    if (!shouldMountHere()) {
+      appMod?.unmount()
+      return
+    }
+
+    const mod = await loadApp()
+
+    // The route, the flag and the owning frame can all change while the chunk is in flight.
+    if (disabled || !isSavedPostsRoute() || !shouldMountHere()) {
+      mod.unmount()
+      return
+    }
+    await mod.mount()
+  })()
+    .catch((err) => { console.error('[SavedPlus] mount state sync failed:', err) })
+    .finally(() => { syncing = null })
+  return syncing
 }
 
-function installSpaNavWatcher() {
-  let lastUrl = location.href
-  const fire = () => {
-    const prev = lastUrl
-    lastUrl = location.href
-    handleNavTransition(prev)
+async function reconcileToUrl(): Promise<void> {
+  void ensureSaveHook()
+  await syncMountState()
+}
+
+// ── Mount survivor ───────────────────────────────────────
+// LinkedIn re-renders <main> during its own navigation and can drop our host with it — or
+// strand it in the <main> it just navigated away from, which is worse, because the host
+// still exists and the shell is simply invisible. hostNeedsMount() covers both.
+// It also watches for ownership changing hands, which is the SPA-navigation case: the top
+// document claims the route, then LinkedIn hides it and moves the real page into an
+// interop frame, and whichever of the two is now wrong has to correct itself.
+// Scoped to the saved-posts page: observing every mutation of document.body on the feed
+// meant this callback ran on essentially every frame of an infinite scroll.
+
+let survivor: MutationObserver | null = null
+
+function startMountSurvivor(): void {
+  if (survivor) return
+  survivor = new MutationObserver(() => {
+    if (disabled || !isSavedPostsRoute()) return
+    if (!shouldMountHere()) { appMod?.unmount(); return }
+    if (hostNeedsMount()) void syncMountState()
+  })
+  survivor.observe(document.body, { childList: true, subtree: true })
+}
+
+function stopMountSurvivor(): void {
+  survivor?.disconnect()
+  survivor = null
+}
+
+// ── SPA navigation ───────────────────────────────────────
+
+/** The URL a navigation has to be measured against: always the top frame's, since the
+ *  interop frame's own URL stays `/preload/` for the whole of its life. */
+function routeHref(): string {
+  try {
+    return window.top?.location.href ?? location.href
+  } catch {
+    return location.href
   }
+}
+
+function installSpaNavWatcher(): void {
+  let lastUrl = routeHref()
+  const fire = () => {
+    const next = routeHref()
+    if (next === lastUrl) return
+    lastUrl = next
+    // The shell renders from our own index, so arriving here by SPA navigation no longer
+    // needs a full page reload — we mount over whatever <main> the previous route left
+    // behind. (A first-time index still needs LinkedIn's real list; App handles that.)
+    void reconcileToUrl()
+  }
+
   // Best-effort pushState/replaceState patch. In MV3 content scripts the page world has
   // its own copy of these so the patch often doesn't intercept LinkedIn's nav — the URL
-  // poll below is the reliable backstop.
-  const wrap = <T extends keyof History>(name: T) => {
-    const orig = history[name] as History[T]
-    if (typeof orig !== 'function') return
-    const dispatcher = function (this: History, ...args: unknown[]) {
-      const ret = (orig as (...a: unknown[]) => unknown).apply(this, args)
-      fire()
-      return ret
+  // poll below is the reliable backstop. Only worth doing in the top frame: the interop
+  // frame's own history is not what routes the page.
+  if (isTopFrame()) {
+    const wrap = <T extends keyof History>(name: T) => {
+      const orig = history[name] as History[T]
+      if (typeof orig !== 'function') return
+      const dispatcher = function (this: History, ...args: unknown[]) {
+        const ret = (orig as (...a: unknown[]) => unknown).apply(this, args)
+        fire()
+        return ret
+      }
+      Object.defineProperty(history, name, { value: dispatcher, writable: true })
     }
-    Object.defineProperty(history, name, { value: dispatcher, writable: true })
+    wrap('pushState')
+    wrap('replaceState')
+    window.addEventListener('popstate', fire)
+    window.addEventListener('hashchange', fire)
   }
-  wrap('pushState')
-  wrap('replaceState')
-  window.addEventListener('popstate', fire)
-  window.addEventListener('hashchange', fire)
 
   // URL poll. Catches LinkedIn's in-page SPA navigation reliably regardless of which
   // JS context performed the pushState — the only thing that matters is location.href
-  // updates synchronously and is visible to both worlds.
-  setInterval(() => {
-    if (location.href !== lastUrl) fire()
-  }, 100)
+  // updates synchronously and is visible to both worlds. It is also the *only* signal the
+  // interop frame gets, since the navigation happens in a document it doesn't own.
+  setInterval(fire, 100)
 }
 
-function installMountSurvivor() {
-  const obs = new MutationObserver(() => {
-    if (!isSavedPostsUrl()) return
-    if (!document.getElementById('savedplus-root')) {
-      mount()
-    }
-  })
-  obs.observe(document.body, { childList: true, subtree: true })
-}
-
-// Defer initial reconcile until we've read the disabled flag. Otherwise we'd briefly
-// mount → unmount on tabs where the user has the extension disabled.
-void getDisabled().then((d) => {
-  disabled = d
-  installSpaNavWatcher()
-  installMountSurvivor()
-  reconcileToUrl()
-})
+installSpaNavWatcher()
+void reconcileToUrl()
 
 onDisabledChange((next) => {
   disabled = next
-  reconcileToUrl()
+  void reconcileToUrl()
 })

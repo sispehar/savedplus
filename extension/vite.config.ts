@@ -13,6 +13,12 @@ export default defineConfig({
     // get commented out and the content script fails with "Unexpected end of input".
     // Hidden sourcemaps still produce .map files for debugging but omit the inline comment.
     sourcemap: 'hidden',
+    // Vite's preload helper emits <link rel=modulepreload> hrefs resolved against the
+    // page's base URL. In a content script that's https://www.linkedin.com/assets/… —
+    // three 404s and a "strict MIME type checking" console error on every load, for
+    // chunks that then load correctly from chrome-extension://. Nothing to preload here:
+    // the chunks come from the extension, not the network.
+    modulePreload: false,
   },
   server: { port: 5173, strictPort: true, hmr: { port: 5174 } },
 })

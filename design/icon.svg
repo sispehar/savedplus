@@ -1,0 +1,23 @@
+<!-- SavedPlus extension icon — source of truth for extension/public/icons/*.png.
+     Regenerate with `npm run icons` from extension/.
+
+     Two overlapping ribbons rather than one: the product isn't a bookmark, it's the pile
+     of them. The back ribbon is mint rather than a darker emerald so the second layer
+     survives downsampling to 16px, where the idea has to still read in the toolbar; a
+     tile-coloured keyline between the two was tried and eaten the back ribbon down to a
+     stray bar at 128. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="#0e7c66"/>
+  <!-- Half the offset back the other way, so the mass of both ribbons is centred in the
+       tile rather than just the front one's. -->
+  <g transform="translate(-5 5)">
+    <g transform="translate(10 -10)">
+      <path d="M44 36H84V92L64 77L44 92Z" fill="#8fe0cb" stroke="#8fe0cb" stroke-width="8"
+            stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <!-- Ribbon drawn as an inset path with a round-joined stroke of its own colour, which
+         rounds every corner including the notch without hand-authoring arcs. -->
+    <path d="M44 36H84V92L64 77L44 92Z" fill="#fff" stroke="#fff" stroke-width="8"
+          stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+</svg>

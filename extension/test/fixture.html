@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Saved posts | LinkedIn</title>
+<style>
+  body { margin:0; font-family: system-ui, sans-serif; background:#f4f2ee; }
+  main { display:flex; gap:24px; max-width:1128px; margin:0 auto; padding:24px 0; align-items:flex-start; }
+  aside.workflow__left-rail { flex:0 0 225px; background:#fff; border-radius:8px; padding:12px; }
+  section.grid__col--lg-12 { flex:1 1 0; min-width:0; background:#fff; border-radius:8px; }
+  aside.ad-rail { flex:0 0 300px; background:#fff; border-radius:8px; padding:12px; }
+  ul.list-style-none { list-style:none; margin:0; padding:0; }
+  li { border-bottom:1px solid #e0dfdc; padding:16px; }
+  .entity-result__content-summary--3-lines { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+  /* The dropdown is closed with visibility, not display or [hidden] — so a closed menu still
+     reports a non-null offsetParent and one client rect, exactly as it does on LinkedIn. */
+  .artdeco-dropdown__content { position:absolute; z-index:5; visibility:hidden; display:block;
+    min-width:220px; min-height:20px; border:1px solid #ccc; background:#fff; padding:4px; }
+  .artdeco-dropdown__content--is-open { visibility:visible; }
+  .artdeco-dropdown__item { padding:4px 8px; cursor:pointer; }
+  .artdeco-dropdown__trigger::after { content:'⋯'; }
+</style>
+</head>
+<body>
+<header>LinkedIn nav</header>
+<main>
+  <div class="ember-view"></div>
+  <aside class="workflow__left-rail"><h2>My items</h2><ul><li>Saved posts</li><li>My jobs</li></ul></aside>
+  <section class="grid__col--lg-12">
+    <h1>Saved posts</h1>
+    <div class="scaffold-finite-scroll scaffold-finite-scroll--infinite">
+      <ul role="list" class="list-style-none"></ul>
+      <button class="scaffold-finite-scroll__load-button">Show more results</button>
+    </div>
+  </section>
+  <aside class="ad-rail">Promoted</aside>
+</main>
+
+<script>
+// Minimal stand-in for LinkedIn's saved-posts list: enough real structure for
+// selectors.ts to bite on, plus a working "Show more results" pager.
+const AUTHORS = [
+  ['Martin Fowler', 'Author of Refactoring, hosts martinfowler.com', '3rd+'],
+  ['Addy Osmani', 'Engineering Leader at Google Chrome', '2nd'],
+  ['Michael Hausenblas', 'OpenTelemetry practitioner', '2nd'],
+  ['Luis V.', 'Sr. Network Security Engineer', '3rd+'],
+];
+let made = 0;
+const BASE_ID = 7460418594338758658n;
+
+function card(i) {
+  const [name, role, deg] = AUTHORS[i % AUTHORS.length];
+  // Real snowflake-shaped ids, decrementing so postedAt spreads over past days.
+  const id = (BASE_ID - BigInt(i) * 4194304n * 3600n * 7n).toString();
+  const urn = 'urn:li:activity:' + id;
+  const long = i % 3 === 0;
+  const body = long
+    ? `Post ${i}: ` + 'a fairly long body that LinkedIn clamps to three lines. '.repeat(6) + 'TAIL_MARKER_' + i
+    : `Post ${i}: a short body about indexing and search.`;
+  const li = document.createElement('li');
+  li.innerHTML = `
+    <div data-chameleon-result-urn="${urn}">
+      <div class="linked-area">
+        <a href="https://www.linkedin.com/in/person-${i}"><img alt="${name}" src="https://media.licdn.com/dms/image/fake-${i}.jpg" width="48" height="48"></a>
+        <span class="entity-result__badge-text">• ${deg}</span>
+        <div class="t-black t-normal">${role}</div>
+        <p class="t-black--light t-12"><span class="visually-hidden">${(i % 9) + 1}d Visible to everyone</span></p>
+        <p class="entity-result__content-summary${long ? ' entity-result__content-summary--3-lines' : ''}">${body}</p>
+        ${long ? '<button class="reusable-search-show-more-link">…see more</button>' : ''}
+        <a href="https://www.linkedin.com/feed/update/${urn}">permalink</a>
+      </div>
+      <!-- Each saved card has an overflow menu holding Unsave. Copied from the live Ember UI
+           (Aug 2026), including the three traits that each broke an earlier unsave runner:
+           the trigger declares no aria-haspopup and its aria-label is a whole sentence; the
+           dropdown is always in the DOM and closes with visibility rather than [hidden]; and
+           the items are div[role=button], rendered only while the menu is open. -->
+      <button class="artdeco-dropdown__trigger artdeco-dropdown__trigger--placement-bottom ember-view entity-result__overflow-actions-trigger"
+              aria-expanded="false" aria-label="Click to take more actions on ${name}’s post"></button>
+      <div class="artdeco-dropdown__content artdeco-dropdown--is-dropdown-element ember-view entity-result__overflow-actions-menu"
+           tabindex="-1" aria-hidden="true" aria-label="Click to take more actions on ${name}’s post">
+        <div class="artdeco-dropdown__content-inner"></div>
+      </div>
+    </div>`;
+
+  const more = li.querySelector('.artdeco-dropdown__trigger');
+  const menu = li.querySelector('.artdeco-dropdown__content');
+  const inner = menu.querySelector('.artdeco-dropdown__content-inner');
+  const MENU_ITEMS = ['Unsave', 'Send in a private message', 'Copy link to post', 'Report this post'];
+  const isOpen = () => menu.classList.contains('artdeco-dropdown__content--is-open');
+
+  function closeMenu() {
+    inner.textContent = '';   // LinkedIn keeps no items in a closed menu
+    menu.classList.remove('artdeco-dropdown__content--is-open');
+    menu.setAttribute('aria-hidden', 'true');
+    more.setAttribute('aria-expanded', 'false');
+  }
+  function openMenu() {
+    inner.innerHTML = MENU_ITEMS.map((label) => `
+      <div role="button" tabindex="0" class="artdeco-dropdown__item artdeco-dropdown__item--is-dropdown ember-view entity-result__overflow-actions-menu-item">
+        <div class="display-flex align-items-center" role="presentation">
+          <span class="image-text-lockup__text">${label}</span>
+        </div>
+      </div>`).join('');
+    menu.classList.add('artdeco-dropdown__content--is-open');
+    menu.setAttribute('aria-hidden', 'false');
+    more.setAttribute('aria-expanded', 'true');
+    inner.querySelector('[role="button"]').addEventListener('click', () => {
+      closeMenu();
+      window.__spUnsavedUrns = window.__spUnsavedUrns || [];
+      window.__spUnsavedUrns.push(urn);
+      // LinkedIn drops the card from the list a beat after the click, which is the signal the
+      // runner waits for before it will call a post unsaved.
+      setTimeout(() => li.remove(), 120);
+    });
+  }
+  more.addEventListener('click', () => (isOpen() ? closeMenu() : openMenu()));
+  // artdeco dismisses on Escape and on a click outside the dropdown — both of which the
+  // runner uses to clear a menu it opened but couldn't use.
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+  document.addEventListener('click', (e) => {
+    if (e.target !== more && !menu.contains(e.target)) closeMenu();
+  });
+
+  if (long) {
+    li.querySelector('button.reusable-search-show-more-link').addEventListener('click', () => {
+      // LinkedIn expands asynchronously — that async gap is exactly the bug expand.ts fixes.
+      setTimeout(() => {
+        li.querySelector('p.entity-result__content-summary')
+          .classList.remove('entity-result__content-summary--3-lines');
+      }, 120);
+    });
+  }
+  return li;
+}
+
+const ul = document.querySelector('ul[role="list"]');
+function addBatch(n) {
+  for (let k = 0; k < n; k++) ul.appendChild(card(made++));
+}
+addBatch(10);
+
+const btn = document.querySelector('.scaffold-finite-scroll__load-button');
+btn.addEventListener('click', () => {
+  // Async append, like a real fetch.
+  setTimeout(() => {
+    if (made >= (window.__SP_TOTAL__ ?? 30)) { btn.remove(); return; }
+    addBatch(10);
+  }, 150);
+});
+// LinkedIn's own page fetches its saved-items list through voyager on load. The
+// extension captures *that* request from the performance timeline and replays it with
+// different pagination — it never hardcodes the endpoint, because the queryId carries a
+// build hash that rotates on every LinkedIn deploy.
+window.__spApiCalls = 0;
+fetch('/voyager/api/graphql?includeWebMetadata=true&variables=(start:0,count:10,origin:MY_ITEMS_SAVED_POSTS)&queryId=voyagerSearchDashClusters.deadbeef')
+  .then(() => { window.__spApiCalls++; })
+  .catch(() => {});
+
+window.__spFixtureReady = true;
+</script>
+</body>
+</html>

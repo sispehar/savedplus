@@ -1,116 +1,345 @@
-/* Mirrors the var declarations in src/styles/tokens.css (which scopes them to :host for
- * the in-page shadow DOM). The popup is a plain HTML doc so we need :root here. */
+/* SavedPlus toolbar popup.
+ *
+ * Reads as a compressed version of the in-page dashboard: same warm neutrals, same
+ * emerald, and the same accent-tinted band of mono figures that sits above the posts
+ * list. The token block is duplicated from src/styles/tokens.css, which scopes its vars
+ * to :host for the shadow DOM — this is a plain document and needs them on :root.
+ *
+ * Fonts are imported here rather than relied on: an @font-face declared for the content
+ * script's document says nothing about this one, so the popup used to name
+ * 'Manrope Variable' in --font-ui and render in the system sans.
+ *
+ * Dark mode follows the OS rather than the app's theme preference. The popup is browser
+ * chrome, and prefs live in IndexedDB on the linkedin.com origin, which this document
+ * cannot reach.
+ */
+
+@import '../styles/fonts.css';
+
 :root {
+  color-scheme: light;
+
   --surface: #ffffff;
   --surface-2: #fafaf7;
   --surface-3: #f5f3ee;
   --border: #e6e3dc;
-  --border-strong: #d6d2c9;
   --ink: #1a1814;
   --ink-2: #4a4640;
   --ink-3: #807a70;
   --ink-4: #aba59a;
+
   --accent: #0e7c66;
+  --accent-2: #0a5d4d;
   --accent-soft: #def0eb;
   --accent-tint: #f3f9f7;
   --accent-ink: #08493c;
+
   --font-ui: 'Manrope Variable', ui-sans-serif, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono Variable', 'Menlo', monospace;
+
+  --r-sm: 7px;
+  --r-md: 10px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --surface: #1c1a16;
+    --surface-2: #211f1a;
+    --surface-3: #272420;
+    --border: #34302a;
+    --ink: #f2efe8;
+    --ink-2: #cfc9be;
+    --ink-3: #9c958a;
+    --ink-4: #756e64;
+
+    --accent: #3fbb9d;
+    --accent-2: #6fd3ba;
+    --accent-soft: #1e4a40;
+    --accent-tint: #17322c;
+    --accent-ink: #8fe0cb;
+  }
 }
 
 * { box-sizing: border-box; }
 
-html, body {
+html,
+body {
   margin: 0;
   padding: 0;
+  background: var(--surface);
+}
+
+body {
   font-family: var(--font-ui);
   color: var(--ink);
-  background: var(--surface);
+  letter-spacing: -0.005em;
+  -webkit-font-smoothing: antialiased;
 }
 
-#sp-popup-root {
-  width: 280px;
-  padding: 14px 16px 16px;
-  background: var(--surface);
-}
-
-.sp-popup-hd {
-  display: flex; align-items: center; justify-content: space-between;
-  margin-bottom: 12px;
-}
-.sp-popup-title {
-  font-size: 14px; font-weight: 700; color: var(--ink);
-  letter-spacing: 0.02em;
-}
-.sp-popup-sub {
-  font-size: 10px; font-weight: 600; color: var(--ink-3);
-  letter-spacing: 0.08em; text-transform: uppercase;
-  margin-top: 2px;
-}
-
-.sp-toggle {
-  position: relative; display: inline-block;
-  width: 34px; height: 20px;
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: transparent;
+  padding: 0;
   cursor: pointer;
 }
-.sp-toggle input { display: none; }
-.sp-toggle-track {
-  position: absolute; inset: 0;
-  background: var(--ink-4);
-  border-radius: 999px;
-  transition: background 0.12s ease;
+
+/* Offset onto --surface, so the ring is always ink-on-surface contrast whatever it
+ * happens to sit next to. */
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+#sp-popup-root { width: 320px; }
+
+/* ─── Identity + power ───────────────────────────────────────── */
+
+.pop-hd {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 15px 16px 13px;
 }
-.sp-toggle-thumb {
-  position: absolute; top: 2px; left: 2px;
-  width: 16px; height: 16px;
-  background: white;
+
+/* The same dot-with-halo the in-page stats strip uses as its mark, doing double duty as
+ * the running light. */
+.pop-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-left: 2px;
   border-radius: 50%;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.2);
-  transition: left 0.12s ease;
-}
-.sp-toggle input:checked ~ .sp-toggle-track { background: var(--accent); }
-.sp-toggle input:checked ~ .sp-toggle-thumb { left: 16px; }
-
-.sp-stats {
-  display: grid; grid-template-columns: 1fr 1fr;
-  gap: 6px 12px;
-  padding: 10px 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  margin-bottom: 12px;
-}
-.sp-stat { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; }
-.sp-stat-label { color: var(--ink-3); }
-.sp-stat-value { font-weight: 700; color: var(--ink); font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace); }
-
-.sp-last-indexed {
-  font-size: 11px; color: var(--ink-3);
-  text-align: center;
-  margin-bottom: 12px;
+  background: var(--accent);
+  box-shadow: 0 0 0 3.5px var(--accent-soft);
+  transition: background 0.14s ease, box-shadow 0.14s ease;
 }
 
-.sp-btn {
-  display: block; width: 100%;
-  padding: 8px 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  font-size: 12px; font-weight: 600;
-  color: var(--ink);
+.pop-id { min-width: 0; }
+
+.pop-name {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+.pop-state {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.pop-switch {
+  position: relative;
+  flex: none;
+  margin-left: auto;
+  width: 34px;
+  height: 20px;
+}
+/* Transparent rather than display:none — the old rule took the checkbox out of the tab
+ * order, which left the popup's only stateful control keyboard-unreachable. */
+.pop-switch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
   cursor: pointer;
-  text-align: center;
-  font-family: inherit;
 }
-.sp-btn + .sp-btn { margin-top: 6px; }
-.sp-btn:hover:not(:disabled) { background: var(--surface-3); border-color: var(--ink-4); }
-.sp-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.sp-btn-primary {
+.pop-switch input:disabled { cursor: default; }
+
+.pop-track {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 999px;
+  background: var(--ink-4);
+  transition: background 0.14s ease;
+}
+.pop-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  pointer-events: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  transition: transform 0.14s ease;
+}
+.pop-switch input:checked ~ .pop-track { background: var(--accent); }
+.pop-switch input:checked ~ .pop-thumb { transform: translateX(14px); }
+.pop-switch input:focus-visible ~ .pop-track {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* ─── Figures ────────────────────────────────────────────────── */
+
+.pop-ledger {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 11px 16px 12px;
   background: var(--accent-tint);
-  border-color: var(--accent-soft);
+  border-top: 1px solid var(--accent-soft);
+  transition: background 0.14s ease;
+}
+
+/* Doubled class so it beats .pop-ledger's grid + padding on order alone. */
+.pop-ledger.pop-invite {
+  display: block;
+  margin: 0;
+  padding: 12px 16px 13px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
   color: var(--accent-ink);
 }
-.sp-btn-primary:hover:not(:disabled) {
+
+.pop-fig {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-left: 12px;
+  border-left: 1px solid var(--accent-soft);
+}
+.pop-fig:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.pop-fig-v {
+  font-family: var(--font-mono);
+  font-feature-settings: 'tnum';
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  color: var(--accent-ink);
+}
+.pop-fig-v[data-empty='true'] { color: var(--ink-4); }
+
+.pop-fig-k {
+  margin-top: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent-ink);
+  opacity: 0.7;
+}
+
+/* Read progress, carried by the band's bottom edge rather than a bar of its own: an
+ * empty backlog fills the rule end to end. */
+.pop-read {
+  height: 3px;
+  overflow: hidden;
   background: var(--accent-soft);
-  border-color: var(--accent);
+  transition: background 0.14s ease;
+}
+.pop-read-fill {
+  display: block;
+  height: 100%;
+  border-radius: 0 2px 2px 0;
+  background: var(--accent);
+  transition: width 0.3s ease, background 0.14s ease;
+}
+
+/* ─── Actions ────────────────────────────────────────────────── */
+
+.pop-act { padding: 14px 16px 15px; }
+
+.pop-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 38px;
+  border-radius: var(--r-md);
+  background: var(--accent);
+  color: var(--surface);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  transition: background 0.14s ease;
+}
+.pop-open:hover { background: var(--accent-2); }
+.pop-open svg { transition: transform 0.14s ease; }
+.pop-open:hover svg { transform: translateX(2px); }
+
+.pop-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+/* Negative margin pulls the label's optical edge back onto the 16px gutter, so the
+ * button's own padding doesn't read as an indent. */
+.pop-reindex {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px;
+  margin-left: -9px;
+  border-radius: var(--r-sm);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-2);
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.pop-reindex:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--ink);
+}
+.pop-reindex:disabled {
+  color: var(--ink-4);
+  cursor: default;
+}
+
+/* margin-left rather than the row's space-between, so the stamp still sits right when
+ * Re-index isn't there. */
+.pop-stamp {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--ink-4);
+  white-space: nowrap;
+}
+
+/* ─── Paused ─────────────────────────────────────────────────── */
+
+/* Nothing is indexing, so the figures stop being live readings — the whole band drops
+ * out of the accent and back to neutral. */
+.pop[data-paused='true'] .pop-dot {
+  background: var(--ink-4);
+  box-shadow: 0 0 0 3.5px var(--border);
+}
+.pop[data-paused='true'] .pop-ledger {
+  background: var(--surface-2);
+  border-top-color: var(--border);
+}
+.pop[data-paused='true'] .pop-invite { color: var(--ink-2); }
+.pop[data-paused='true'] .pop-fig { border-left-color: var(--border); }
+.pop[data-paused='true'] .pop-fig-v { color: var(--ink-2); }
+.pop[data-paused='true'] .pop-fig-k {
+  color: var(--ink-3);
+  opacity: 1;
+}
+.pop[data-paused='true'] .pop-read { background: var(--border); }
+.pop[data-paused='true'] .pop-read-fill { background: var(--ink-4); }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after { transition-duration: 0.01ms !important; }
 }

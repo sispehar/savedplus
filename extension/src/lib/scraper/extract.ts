@@ -1,4 +1,6 @@
 import { avatarFor } from '../avatar'
+import { makeSearchBlob } from '../postMerge'
+import { postedAtFromUrn } from '../urn'
 import type { StoredPost, Thumbnail } from '../../types/models'
 import * as S from './selectors'
 
@@ -13,18 +15,10 @@ export function extractCard(li: HTMLElement, now: number): StoredPost | null {
 
   const author = S.getAuthorName(li) || '(Unknown)'
 
-  // Try to expand a truncated body by clicking the card-scoped see-more button.
-  // We dispatch a synthetic click that only the card's button receives.
-  // Side-effects on LinkedIn analytics are scoped to this single button click.
-  const seeMore = S.getSeeMoreButton(li)
-  if (seeMore && S.isBodyTruncated(li)) {
-    try {
-      seeMore.click()
-    } catch {
-      // Some cards might throw if the click handler is gated; we keep the truncated body in that case.
-    }
-  }
-
+  // Bodies are expanded in a batched pass before harvesting (see scraper/expand.ts).
+  // Extraction is pure DOM reading — it must not mutate the page, because clicking
+  // "see more" here and reading the text on the next synchronous line captured the
+  // pre-expansion (still truncated) body.
   const bodyEl = S.getBodyElement(li)
   const body = bodyEl?.textContent?.replace(/\s+\n/g, '\n').trim() ?? ''
   const bodyTruncated = S.isBodyTruncated(li)
@@ -33,10 +27,6 @@ export function extractCard(li: HTMLElement, now: number): StoredPost | null {
   const network = isCompany ? undefined : S.getNetworkDegree(li)
   const role = S.getRole(li)
   const relativeTime = S.getRelativeTime(li) || ''
-  // savedAt is a sort key, not a real timestamp. The orchestrator (fullIndex / topReconcile)
-  // overwrites it with a rank-based value so list order matches LinkedIn's DOM order
-  // (top of LinkedIn list = most recently saved = highest savedAt).
-  const savedAt = now
   const permalink = S.getPermalink(li)
 
   // Thumbnail with best-effort licdn URL. PostCard falls back to a striped placeholder
@@ -48,7 +38,7 @@ export function extractCard(li: HTMLElement, now: number): StoredPost | null {
 
   const linkPreview = S.getLinkPreview(li) || undefined
 
-  return {
+  const post: StoredPost = {
     urn,
     id: urn,
     author,
@@ -59,29 +49,27 @@ export function extractCard(li: HTMLElement, now: number): StoredPost | null {
     permalink,
     body,
     bodyTruncated,
+    // The expand pass ran before this; a clamp still present means it didn't take, so the
+    // stored text is short of the real post and mustn't overwrite a complete copy later.
+    bodyComplete: !bodyTruncated,
     thumbnail,
     linkPreview,
     avatar: { ...avatarFor(author, isCompany), src: S.getAvatarUrl(li) },
+    contentType: 'post',
     relativeTimeAtScrape: relativeTime,
-    savedAt,
+    postedAt: postedAtFromUrn(urn, now),
+    // Placeholder. The sync engine owns ordering — it's the only thing that sees the
+    // post's position in the whole list.
+    savedOrder: 0,
+    firstIndexedAt: now,
     indexedAt: now,
     lastSeenAt: now,
+    lastSyncedAt: now,
+    searchBlob: '',
     tagIds: [],
     isRead: false,
-    schemaVersion: 2,
+    schemaVersion: 3,
   }
-}
-
-/** Quick self-test for the selectors against the live DOM. Returns null on success, string on failure. */
-export function selftest(): string | null {
-  if (!S.pageLooksLikeSavedPosts()) return 'no post-list container found'
-  const lis = S.getAllCardLis()
-  if (lis.length === 0) return 'post list is empty'
-  const sample = lis[0]
-  const got = extractCard(sample, Date.now())
-  if (!got) return 'first card failed to parse'
-  if (!got.urn) return 'first card missing URN'
-  if (!got.author) return 'first card missing author'
-  if (!got.body) return 'first card missing body (selectors may have changed)'
-  return null
+  post.searchBlob = makeSearchBlob(post)
+  return post
 }
