@@ -72,7 +72,9 @@ PRIVATE BY CONSTRUCTION
 There is no SavedPlus server. Your index lives in your browser's own storage and is never
 uploaded. No analytics, no tracking, no accounts, no remote code. The only server the
 extension talks to is LinkedIn, using the session you are already signed in with, to read
-the list you are already looking at.
+the list you are already looking at. To build the index, SavedPlus repeats the page's own
+request for your saved-posts list, paginated, from your own browser; if that fails, it
+falls back to clicking the page's own "Show more results" button.
 
 Export a JSON backup any time — and do, because clearing site data for linkedin.com
 deletes the index along with it.
@@ -190,5 +192,5 @@ Two consequences worth accepting knowingly rather than discovering later:
 
 Both are reduced, not removed, by making the API route opt-in rather than the default — the
 DOM path is slower but is genuinely just clicking the page's own button. `chooseSource()`
-already takes a `preferApi` flag; nothing exposes it in Settings yet. If you ship the API path
-on by default, say so in the description so the choice is the user's.
+already takes a `preferApi` flag; nothing exposes it in Settings yet. The API path ships on by
+default, and the description (§2, "PRIVATE BY CONSTRUCTION") now says so explicitly.
