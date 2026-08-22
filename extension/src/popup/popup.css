@@ -25,8 +25,13 @@
   --border: #e6e3dc;
   --ink: #1a1814;
   --ink-2: #4a4640;
-  --ink-3: #807a70;
-  --ink-4: #aba59a;
+  /* Kept in step with styles/tokens.css, and for the same reason: the old #807a70 / #aba59a
+   * measured 3.70:1 and 2.13:1 against these surfaces, and the popup uses --ink-4 for the
+   * "Indexed 3h ago" stamp and the figure labels — small text that has to be readable.
+   * test/unit.mjs asserts the shell's copy; this one is a hand-maintained duplicate because
+   * the popup runs on the extension origin and shares no stylesheet with the shell. */
+  --ink-3: #5f5a52;
+  --ink-4: #726c63;
 
   --accent: #0e7c66;
   --accent-2: #0a5d4d;
@@ -51,8 +56,8 @@
     --border: #34302a;
     --ink: #f2efe8;
     --ink-2: #cfc9be;
-    --ink-3: #9c958a;
-    --ink-4: #756e64;
+    --ink-3: #aba49a;
+    --ink-4: #948d81;
 
     --accent: #3fbb9d;
     --accent-2: #6fd3ba;

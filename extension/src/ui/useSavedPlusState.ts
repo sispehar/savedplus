@@ -9,6 +9,7 @@ import { buildTag, normalizeTagOrder, sortTags } from '../lib/tagFactory'
 import { makeSearchBlob } from '../lib/postMerge'
 import { computeHygiene, mergeDuplicateGroup, type DuplicateGroup } from '../lib/hygiene'
 import { applyUnsaves, type UnsaveOutcome, type UnsaveProgress } from '../lib/unsave'
+import { loadPrefs } from '../lib/prefs'
 import { loadViews, saveViews, type SavedView } from '../lib/views'
 import { syncFull, syncIncremental } from '../lib/sync/engine'
 import { chooseSource } from '../lib/sync/source'
@@ -160,13 +161,19 @@ export function useSavedPlusState(): SavedPlusState | null {
   }, [])
 
   // Mirror stats into chrome.storage.local so the popup can read them without messaging
-  // the content script. Same derivation as the in-page StatsStrip.
+  // the content script.
+  //
+  // Over the *active* posts, matching App's StatsStrip. These used to be derived from every
+  // stored row, archive included, so the popup and the strip six pixels away from it
+  // reported different totals — and the popup's was the one that counted posts the user had
+  // already unsaved on LinkedIn.
   useEffect(() => {
     if (!posts || !tags) return
+    const active = posts.filter((p) => !p.archivedAt)
     void setStats({
-      total: posts.length,
-      unread: posts.filter((p) => !p.isRead).length,
-      tagged: posts.filter((p) => p.tagIds.length > 0).length,
+      total: active.length,
+      unread: active.filter((p) => !p.isRead).length,
+      tagged: active.filter((p) => p.tagIds.length > 0).length,
       tagCount: tags.length,
     })
   }, [posts, tags])
@@ -397,7 +404,10 @@ export function useSavedPlusState(): SavedPlusState | null {
       // renderer to respond to the click at all. (The API source doesn't care, but we
       // don't know which one we'll get until chooseSource has probed.)
       await new Promise((r) => setTimeout(r, 100))
-      const { source, fallbackReason } = await chooseSource()
+      // Read at sync time rather than held as a dependency: this hook doesn't own prefs, and
+      // a sweep should honour whatever the setting says when it starts.
+      const { useApi } = await loadPrefs()
+      const { source, fallbackReason } = await chooseSource(useApi)
       if (fallbackReason) console.info('[SavedPlus] using page scrape —', fallbackReason)
       let result = await syncFull(source, bus, controller.signal)
 
@@ -448,7 +458,8 @@ export function useSavedPlusState(): SavedPlusState | null {
     const controller = new AbortController()
     syncAbortRef.current = controller
     try {
-      const { source } = await chooseSource()
+      const { useApi } = await loadPrefs()
+      const { source } = await chooseSource(useApi)
       if (!(await source.isAvailable())) {
         // No API and no rendered list — e.g. arrived by SPA navigation. Nothing to
         // reconcile against; the cached index is what the user sees, which is fine.

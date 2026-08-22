@@ -79,6 +79,11 @@ export function App({ hostRoot, setLayoutMode, bootHint }: Props) {
   // Lazy useState rather than a ref: reading ref.current during render is a React
   // correctness violation, and this only needs to be a stable per-mount value.
   const [bus] = useState<EventTarget>(() => new EventTarget())
+  // Frozen at mount and handed to every card, so relative ages ("3d") are computed rather
+  // than read from the string LinkedIn rendered at scrape time — without any card reading
+  // the clock during render. The shell doesn't outlive a page load by long enough for this
+  // to drift by a visible unit.
+  const [now] = useState(() => Date.now())
 
   const [query, setQuery] = useState('')
   // Filtering runs over the whole library on every keystroke; debouncing keeps typing
@@ -218,6 +223,12 @@ export function App({ hostRoot, setLayoutMode, bootHint }: Props) {
   useEffect(() => {
     if (!state || !state.onboarded || state.indexing) return
     if (reconciledRef.current) return
+    // `indexStartedRef` rather than `state.indexing`: the effect above starts a full sweep
+    // synchronously, but its setIndexing(true) doesn't reach *this* render's state object —
+    // so on the popup's ?sp-reindex=1 path both effects fired in the same commit and a full
+    // sweep and an incremental sync ran concurrently, each driving LinkedIn's own pager and
+    // each overwriting the other's abort controller.
+    if (indexStartedRef.current) return
     reconciledRef.current = true
     setNativeBusy(true)
     state.reconcile()
@@ -647,6 +658,7 @@ export function App({ hostRoot, setLayoutMode, bootHint }: Props) {
       selected={selection.selected.has(post.id)}
       onToggleSelect={onToggleSelect}
       focused={focusId === post.id}
+      now={now}
     />
   )
 

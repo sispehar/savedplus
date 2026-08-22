@@ -12,7 +12,9 @@
  */
 
 import { parseSavedItemsPage } from './parseApi'
-import { readCsrfToken, resolveRequestTemplate, withPagination } from './apiCapture'
+import {
+  cursorFieldOf, readCsrfToken, resolveRequestTemplate, withCursor, withPagination,
+} from './apiCapture'
 import type { StoredPost } from '../../types/models'
 import type { SyncSource } from './types'
 
@@ -49,7 +51,7 @@ function buildHeaders(csrf: string): HeadersInit {
 }
 
 export type ApiProbe =
-  | { ok: true; url: string; firstPage: StoredPost[] }
+  | { ok: true; url: string; firstPage: StoredPost[]; cursor: string | null }
   | { ok: false; reason: string }
 
 /**
@@ -65,7 +67,10 @@ export async function probeApi(signal?: AbortSignal): Promise<ApiProbe> {
   const csrf = readCsrfToken()
   if (!csrf) return { ok: false, reason: 'no JSESSIONID cookie (not signed in?)' }
 
-  const url = withPagination(template.url, 0, PAGE_SIZE)
+  // Cursor stripped, not just start:0. The captured template is often a mid-list request —
+  // the page fetches more as the user scrolls — and its cursor would otherwise decide where
+  // "page one" begins.
+  const url = withCursor(withPagination(template.url, 0, PAGE_SIZE), null)
   let res: Response
   try {
     res = await fetch(url, { credentials: 'include', headers: buildHeaders(csrf), signal })
@@ -85,7 +90,7 @@ export async function probeApi(signal?: AbortSignal): Promise<ApiProbe> {
   if (page.posts.length === 0) {
     return { ok: false, reason: 'response contained no recognisable posts' }
   }
-  return { ok: true, url: template.url, firstPage: page.posts }
+  return { ok: true, url: template.url, firstPage: page.posts, cursor: page.paginationToken ?? null }
 }
 
 export function createApiSource(): SyncSource {
@@ -115,11 +120,17 @@ export function createApiSource(): SyncSource {
       if (!csrf) throw new Error('API source unavailable: no CSRF token')
 
       // The probe already paid for page one; don't fetch it twice.
-      log(`page 1: ${probe.firstPage.length} posts`)
+      log(
+        `page 1: ${probe.firstPage.length} posts` +
+        (probe.cursor ? '' : ' (no pagination cursor in the response — falling back to start:)'),
+      )
       yield probe.firstPage
 
       let start = probe.firstPage.length
       let lastCount = probe.firstPage.length
+      // The cursor LinkedIn actually advances on. Null means the response carried none, and
+      // all we can do is send `start` and hope this deploy honours it.
+      let cursor = probe.cursor
       // Everything yielded so far, so we can tell a moving cursor from a stuck one.
       const seen = new Set(probe.firstPage.map((p) => p.urn))
 
@@ -132,7 +143,10 @@ export function createApiSource(): SyncSource {
         }
 
         await sleep(PAGE_DELAY_MS)
-        const url = withPagination(probe.url, start, PAGE_SIZE)
+        // Both: `start` is what LinkedIn echoes back in `paging`, the cursor is what it
+        // actually moves on. Sending the cursor as null strips whatever the captured
+        // template came with, so a stale one can never pin the sweep in place.
+        const url = withCursor(withPagination(probe.url, start, PAGE_SIZE), cursor)
         const res = await fetch(url, { credentials: 'include', headers: buildHeaders(csrf), signal })
         if (!res.ok) throw new Error(`API page ${pageNo} failed: HTTP ${res.status}`)
 
@@ -143,19 +157,25 @@ export function createApiSource(): SyncSource {
         }
 
         /*
-         * A page that repeats posts we have already seen, in full, means the cursor isn't
-         * moving: LinkedIn is ignoring the `start` we sent, or we rewrote the wrong one.
+         * A page that repeats posts we have already seen, in full, means we aren't advancing.
          *
          * This used to run all the way to MAX_PAGES — 400 requests re-fetching the same 25
          * posts, ~2 minutes of continuous traffic, for nothing. Partial overlap is normal
          * (the list shifts under us when something is saved mid-sweep), so only a page with
          * *nothing* new counts as stuck.
+         *
+         * The message names which mechanism was in play, because the two failures need
+         * different fixes: no cursor at all means the response shape moved, and a cursor that
+         * didn't advance means the field name is wrong for this deploy.
          */
         if (!parsed.posts.some((p) => !seen.has(p.urn))) {
+          const how = cursor
+            ? `cursor ${cursorFieldOf(url) ?? 'paginationToken'}:…${cursor.slice(-8)}`
+            : 'no cursor — only start:, which this endpoint ignores'
           console.warn(
             `[SavedPlus/sync:api] pagination is not advancing — page ${pageNo} returned ` +
-            `nothing that earlier pages hadn't (sent ${paginationOf(url)}). Stopping at ` +
-            `${seen.size} posts; the sweep counts as incomplete and the DOM route will ` +
+            `nothing that earlier pages hadn't (sent ${paginationOf(url)}; ${how}). Stopping ` +
+            `at ${seen.size} posts; the sweep counts as incomplete and the DOM route will ` +
             'cover the rest.',
           )
           source.truncated = true
@@ -163,11 +183,14 @@ export function createApiSource(): SyncSource {
         }
         for (const p of parsed.posts) seen.add(p.urn)
 
-        log(`page ${pageNo}: ${parsed.posts.length} posts (start=${start})`)
+        log(`page ${pageNo}: ${parsed.posts.length} posts (start=${start}, cursor=${!!cursor})`)
         yield parsed.posts
 
         lastCount = parsed.posts.length
         start += parsed.posts.length
+        // Keep the last good cursor if a response omits one, rather than silently reverting
+        // to start-only pagination mid-sweep.
+        cursor = parsed.paginationToken ?? cursor
       }
 
       console.warn(

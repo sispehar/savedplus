@@ -123,6 +123,8 @@ export function SearchBar({
           type="button"
           className="filter-chip"
           onClick={onToggleUnread}
+          aria-pressed={unreadOnly}
+          title={unreadOnly ? 'Show read posts too' : 'Show only unread posts'}
           style={unreadOnly ? {} : {
             background: 'transparent',
             borderColor: 'var(--border-strong)',
@@ -131,12 +133,11 @@ export function SearchBar({
         >
           <SPIcon name={unreadOnly ? 'eye-off' : 'eye'} size={10} stroke={2.2} />
           {unreadOnly ? 'Unread only' : 'All'}
+          {/* Decorative. This was a nested `role="button"` span running the same handler as
+              the button around it — an ARIA violation for no behaviour, since clicking
+              anywhere on the chip already toggles. */}
           {unreadOnly && (
-            <span
-              className="filter-chip-x"
-              onClick={(e) => { e.stopPropagation(); onToggleUnread() }}
-              role="button"
-            >
+            <span className="filter-chip-x" aria-hidden="true">
               <SPIcon name="x" size={9} stroke={2.8} />
             </span>
           )}

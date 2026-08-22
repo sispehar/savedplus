@@ -71,18 +71,20 @@ export function AuthorPanel({ facets, selected, onToggle, onClear, onHide }: Pro
         {shown.map((f) => {
           const isActive = selected.includes(f.key)
           return (
-            <div
-              key={f.key}
-              className={'tag-row ' + (isActive ? 'active' : '')}
-              onClick={() => onToggle(f.key)}
-              role="button"
-              title={`${f.count} post${f.count === 1 ? '' : 's'} by ${f.label}`}
-            >
-              <span className="tag-row-check">
-                {isActive && <SPIcon name="check" size={10} stroke={3} />}
-              </span>
-              <span className="tag-row-label">{f.label}</span>
-              <span className="tag-row-count">{f.count}</span>
+            <div key={f.key} className={'tag-row ' + (isActive ? 'active' : '')}>
+              <button
+                type="button"
+                className="tag-row-main"
+                onClick={() => onToggle(f.key)}
+                title={`${f.count} post${f.count === 1 ? '' : 's'} by ${f.label}`}
+                aria-pressed={isActive}
+              >
+                <span className="tag-row-check">
+                  {isActive && <SPIcon name="check" size={10} stroke={3} />}
+                </span>
+                <span className="tag-row-label">{f.label}</span>
+                <span className="tag-row-count">{f.count}</span>
+              </button>
             </div>
           )
         })}

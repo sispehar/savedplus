@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SavedPlus — Privacy Policy</title>
+<!--
+  The privacy policy, as a page rather than a Markdown file, because the Chrome Web Store
+  needs a URL it can link to.
+
+  To publish: repo → Settings → Pages → Source: "Deploy from a branch", branch `main`,
+  folder `/docs`. The URL is then
+    https://<your-github-username>.github.io/<repo-name>/
+  Paste that into the Developer Dashboard's Privacy tab.
+
+  Keep this in step with PRIVACY.md at the repo root — that file is the source text.
+-->
+<style>
+  :root {
+    --ground: #f1efe9; --surface: #fff; --rule: #ddd8ce;
+    --ink: #1a1814; --ink-2: #4a4640; --ink-3: #5f5a52; --accent: #0e7c66;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #14130f; --surface: #1c1a16; --rule: #38332c;
+      --ink: #f2efe8; --ink-2: #cfc9be; --ink-3: #aba49a; --accent: #3fbb9d;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0 20px 80px;
+    background: var(--ground); color: var(--ink);
+    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  main { max-width: 660px; margin: 0 auto; }
+  header { padding: 56px 0 24px; border-bottom: 2px solid var(--ink); }
+  h1 { font-size: clamp(28px, 6vw, 38px); letter-spacing: -0.025em; margin: 0; line-height: 1.1; }
+  .stamp { color: var(--ink-3); font-size: 14px; margin-top: 10px; }
+  h2 { font-size: 21px; letter-spacing: -0.015em; margin: 44px 0 12px; }
+  h3 { font-size: 16px; margin: 26px 0 8px; }
+  p, li { color: var(--ink-2); }
+  p { margin: 0 0 14px; }
+  ul { padding-left: 22px; }
+  li { margin-bottom: 9px; }
+  strong { color: var(--ink); }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.87em;
+    background: var(--surface); border: 1px solid var(--rule); padding: 1px 4px; border-radius: 3px;
+  }
+  .lede { font-size: 18px; color: var(--ink-2); }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 15px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { color: var(--ink); font-size: 13px; text-transform: uppercase; letter-spacing: 0.07em; }
+  td { color: var(--ink-2); }
+  .card { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 20px 22px; margin: 20px 0; }
+  .card p:last-child { margin-bottom: 0; }
+  a { color: var(--accent); }
+  footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--rule); color: var(--ink-3); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>SavedPlus Privacy Policy</h1>
+  <p class="stamp">Last updated 21 August 2026</p>
+</header>
+
+<p class="lede" style="margin-top:24px">
+  SavedPlus is a browser extension that makes your own saved posts on LinkedIn searchable and
+  taggable. It has no server, no account, and no analytics.
+</p>
+
+<div class="card">
+  <p>
+    <strong>The short version.</strong> Everything SavedPlus builds stays in your browser
+    profile. There is no SavedPlus backend to send anything to. The only server the extension
+    ever talks to is LinkedIn itself, using the session you are already signed in with, to read
+    the saved-posts list you are already looking at.
+  </p>
+  <p>No data is sold, rented, shared, or transferred to anyone.</p>
+</div>
+
+<h2>What SavedPlus stores, and where</h2>
+<p>All of the following is local to the browser profile on the machine you installed it on.</p>
+
+<h3>IndexedDB (database <code>savedplus</code>, on the <code>linkedin.com</code> origin)</h3>
+<ul>
+  <li>One record per saved post: its LinkedIn activity URN, author name and headline, post text,
+    a permalink, image URLs, and the publication date decoded from the URN.</li>
+  <li>The tags, notes and read/unread marks you add.</li>
+  <li>Your preferences, your saved views, and bookkeeping flags (schema version, whether the
+    first index has run).</li>
+</ul>
+
+<h3>Extension storage</h3>
+<p>
+  Whether the extension is paused, the time of the last index, and four counts (total, unread,
+  tagged, number of tags) so the toolbar popup can show them without reading the page.
+</p>
+
+<h3>Browser storage on <code>linkedin.com</code></h3>
+<p>
+  A copy of your preferences and a small “already indexed” hint, both read before the first
+  frame is painted so the interface does not flash. Plus a single session-scoped flag that
+  prevents a reload loop during the first index, discarded when the tab closes.
+</p>
+
+<h2>What SavedPlus sends over the network</h2>
+<ul>
+  <li><strong>Requests to <code>www.linkedin.com</code>.</strong> To read your saved-posts list,
+    SavedPlus either drives LinkedIn's own “Show more results” button in the page, or repeats the
+    same request the page itself just made, paginated, using your existing LinkedIn session
+    cookie. These are requests to LinkedIn for your own data, made from your own browser.</li>
+  <li><strong>Images from <code>licdn.com</code></strong>, LinkedIn's content CDN. Author avatars
+    and post thumbnails are displayed by URL rather than copied, so your browser fetches them
+    from LinkedIn the same way it would on any LinkedIn page.</li>
+</ul>
+<p>
+  That is the complete list. There are no requests to any other host, no telemetry, no crash
+  reporting, no advertising or tracking identifiers, and no remotely-loaded code — every line
+  the extension runs ships inside the package.
+</p>
+
+<h2>What leaves your browser</h2>
+<p>
+  Only what you explicitly export. <strong>Settings → Backup → Export</strong> writes a JSON
+  file to your downloads folder containing your index. That file is yours; SavedPlus never
+  uploads it, and nothing reads it back except an Import you choose to run.
+</p>
+
+<h2>Deleting your data</h2>
+<ul>
+  <li><strong>Uninstalling</strong> the extension removes what it kept in extension storage.</li>
+  <li>The index itself lives with the <code>linkedin.com</code> origin. Remove it from
+    <code>chrome://settings/content/all</code> → <code>linkedin.com</code> → <em>Delete data</em>.
+    <strong>This is irreversible and takes your tags and notes with it</strong>, so export a
+    backup first if you may want them.</li>
+</ul>
+
+<h2>Permissions, and why each one is needed</h2>
+<table>
+  <tr><th>Permission</th><th>Why</th></tr>
+  <tr>
+    <td><code>storage</code></td>
+    <td>Remembers whether the extension is paused, and the counts shown in the toolbar popup.</td>
+  </tr>
+  <tr>
+    <td><code>https://www.linkedin.com/*</code></td>
+    <td>The extension only does anything on LinkedIn: it reads the saved-posts list and replaces
+      that one page with its own interface. It requests access to no other site.</td>
+  </tr>
+</table>
+
+<h2>Children</h2>
+<p>
+  SavedPlus is not directed at children. LinkedIn's own terms require users to be 16 or older.
+</p>
+
+<h2>Changes</h2>
+<p>
+  Material changes to this policy will be published here, with the date above updated, before
+  they take effect in a released version.
+</p>
+
+<h2>Contact</h2>
+<p>
+  Questions or requests about this policy:
+  <a href="mailto:simon.spehar@flint.si">simon.spehar@flint.si</a>
+</p>
+
+<footer>
+  SavedPlus is not affiliated with, endorsed by, or sponsored by LinkedIn Corporation.
+  LinkedIn is a trademark of LinkedIn Corporation.
+</footer>
+
+</main>
+</body>
+</html>

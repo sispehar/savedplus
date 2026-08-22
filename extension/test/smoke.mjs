@@ -91,29 +91,77 @@ function apiEntity(i) {
 /** Post indices the user has "unsaved" — dropped from the API list as well as the DOM. */
 const unsaved = new Set()
 
-function apiPage(start, count) {
+const btoaNode = (s) => Buffer.from(s, 'binary').toString('base64')
+const atobNode = (s) => Buffer.from(s, 'base64').toString('binary')
+
+/**
+ * A page of the saved-items list.
+ *
+ * `offset` is resolved by the caller, because how it's arrived at is the whole point: real
+ * LinkedIn does **not** honour `start` on this query — it advances on the opaque
+ * `paginationToken` cursor from the previous response. The mock used to honour `start`, which
+ * is why the suite was green while a live sweep stopped after 25 posts with "pagination is
+ * not advancing".
+ *
+ * The token is the real shape: base64("<last-activity-urn>-<epoch ms>").
+ */
+function apiPage(offset, count, start) {
   const live = []
   for (let i = 0; i < TOTAL_POSTS; i++) if (!unsaved.has(i)) live.push(i)
-  const window = live.slice(start, start + count)
+  const window = live.slice(offset, offset + count)
   // A stuck cursor only shows itself across *full* pages — a short one is the ordinary
   // end-of-list signal — so pad the repeated page out to `count` when modelling one.
-  if (apiIgnoresStart) while (window.length < count) window.push(live[window.length % live.length])
+  if (apiMode === 'stuck') while (window.length < count) window.push(live[window.length % live.length])
   const slice = window.map(apiEntity)
+  const last = window[window.length - 1]
   return {
     data: { data: { searchDashClustersByAll: {
-      metadata: { totalResultCount: TOTAL_POSTS, paginationToken: btoaNode(`urn:li:activity:x-${1782488844879}`) },
+      metadata: {
+        totalResultCount: TOTAL_POSTS,
+        // Points at the last row of this page, which is what makes it a keyset cursor.
+        paginationToken: last === undefined
+          ? undefined
+          : btoaNode(`${apiEntity(last).trackingUrn}-${1782488844879 + offset}`),
+      },
       paging: { start, count, total: live.length },
     } } },
     included: slice,
   }
 }
-const btoaNode = (s) => Buffer.from(s, 'binary').toString('base64')
+
+/** Resolve a request's URL to a list offset, per the mode being modelled. */
+function offsetFor(url) {
+  const start = Number(/[(,]start:(\d+)/.exec(url)?.[1] ?? 0)
+  if (apiMode === 'stuck') return 0
+  if (apiMode === 'start') return start
+
+  // 'cursor', the default and what live LinkedIn does: `start` is ignored entirely, and the
+  // position comes from the token — decoded back to the URN it names, then looked up.
+  const raw = /[(,]paginationToken:([^,)]*)/.exec(url)?.[1]
+  if (!raw) return 0
+  let decoded
+  try { decoded = atobNode(decodeURIComponent(raw)) } catch { return 0 }
+  const urn = /urn:li:activity:\d+/.exec(decoded)?.[0]
+  if (!urn) return 0
+  const live = []
+  for (let i = 0; i < TOTAL_POSTS; i++) if (!unsaved.has(i)) live.push(i)
+  const at = live.findIndex((i) => apiEntity(i).trackingUrn === urn)
+  // The cursor names the last row already delivered, so the next page starts after it.
+  return at === -1 ? 0 : at + 1
+}
 
 /** Set to false to force the DOM fallback. */
 let apiEnabled = true
-/** Set to true to model an endpoint that ignores `start` and keeps serving page one. */
-let apiIgnoresStart = false
+/**
+ * How the mock paginates.
+ *  - 'cursor' — what live LinkedIn does: honours paginationToken, ignores start.
+ *  - 'start'  — an endpoint that honours start. Kept so the fallback path stays covered.
+ *  - 'stuck'  — advances on neither, and keeps serving page one.
+ */
+let apiMode = 'cursor'
 let apiRequests = 0
+/** Every graphql URL served, so a test can assert what was actually sent. */
+const apiUrls = []
 
 async function serve(page) {
   await page.route('https://www.linkedin.com/**', async (route) => {
@@ -122,12 +170,13 @@ async function serve(page) {
     if (url.includes('/voyager/api/graphql')) {
       apiRequests += 1
       if (!apiEnabled) return route.fulfill({ status: 500, body: 'nope' })
-      const start = apiIgnoresStart ? 0 : Number(/[(,]start:(\d+)/.exec(url)?.[1] ?? 0)
+      const start = Number(/[(,]start:(\d+)/.exec(url)?.[1] ?? 0)
       const count = Number(/[(,]count:(\d+)/.exec(url)?.[1] ?? 10)
+      apiUrls.push(url)
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(apiPage(start, count)),
+        body: JSON.stringify(apiPage(offsetFor(url), count, start)),
       })
     }
     if (url.startsWith(SAVED)) {
@@ -253,7 +302,12 @@ async function serve(page) {
 // ── 2. First run: index the fixture, then the shell takes over ─
 const page = await ctx.newPage()
 const consoleErrors = []
-page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()) })
+/** Everything the extension logged, so a test can assert on which code path ran. */
+const consoleAll = []
+page.on('console', (m) => {
+  consoleAll.push(m.text())
+  if (m.type() === 'error') consoleErrors.push(m.text())
+})
 page.on('pageerror', (e) => consoleErrors.push('pageerror: ' + e.message))
 await serve(page)
 await page.goto(SAVED, { waitUntil: 'domcontentloaded' })
@@ -332,6 +386,47 @@ check(
   'replays LinkedIn\'s own request instead of scraping',
   apiRequests > 1,
   `${apiRequests} API requests`,
+)
+
+// ── 2a′. …and paginates the way the endpoint actually does ───
+//
+// This is the check that was missing. The mock used to honour `start`, so the suite was green
+// while a live sweep stopped after one page with "pagination is not advancing" — LinkedIn
+// ignores `start` on this query and advances on the `paginationToken` cursor. The mock is now
+// cursor-based, which means a start-only implementation cannot pass this section at all.
+// `start:0` is a first page (a probe, or the head of a sweep); anything higher is a
+// follow-up. Discriminating on that rather than on request order, because probes and sweeps
+// interleave — the reconcile that runs after the first index issues its own start:0 request.
+const hasCursor = (u) => /[(,]paginationToken:[^,)]+/.test(u)
+const firstPages = apiUrls.filter((u) => /[(,]start:0[,)]/.test(u))
+const followUps = apiUrls.filter((u) => /[(,]start:(?!0[,)])\d+/.test(u))
+
+check(
+  'follow-up requests send the pagination cursor, not just start:',
+  followUps.length > 0 && followUps.every(hasCursor),
+  `${followUps.filter(hasCursor).length}/${followUps.length} carried one`,
+)
+check(
+  'the cursor is percent-encoded, so + / = survive the query string',
+  followUps.every((u) => !/[(,]paginationToken:[^,)]*[+/=]/.test(u)),
+  'no raw base64 padding in any request',
+)
+// A first page must carry no cursor at all: the captured template is often a mid-list
+// request, and its cursor would otherwise decide where "page one" starts.
+check(
+  'a first page never inherits a cursor from the captured template',
+  firstPages.length > 0 && !firstPages.some(hasCursor),
+  `${firstPages.length} first-page requests, ${firstPages.filter(hasCursor).length} with a stale cursor`,
+)
+// Deliberately not "did we end up with 30 posts" — we would, either way. When the API stalls,
+// `runFullSweep` finishes the job with the page scrape in the same run, so the totals come out
+// right and the only symptom is a slow sweep and a console warning. That is exactly what a
+// live user saw. So the assertion has to be that the API path *completed on its own*.
+const stalled = consoleAll.filter((l) => /pagination is not advancing|sweep stalled/.test(l))
+check(
+  'the API sweep completes without falling back to the page scrape',
+  stalled.length === 0 && indexed.length === 30,
+  stalled.length ? stalled[0].slice(0, 120) : `${indexed.length} of 30 posts, no fallback`,
 )
 check(
   'API bodies arrive complete — no see-more clicking needed',
@@ -552,7 +647,7 @@ check(
 // list: a stuck cursor was permanent, since choosing the API again next time got stuck at
 // exactly the same place.
 {
-  apiIgnoresStart = true
+  apiMode = 'stuck'
   const before = apiRequests
   page.once('dialog', (d) => d.accept())
   await page.locator('#savedplus-root .search-hint button').click()
@@ -591,7 +686,7 @@ check(
     survived.total === 30,
     `${survived.total} posts`,
   )
-  apiIgnoresStart = false
+  apiMode = 'cursor'
 }
 
 // ── 3. Returning visit: this is the load-time claim ──────────
@@ -1189,6 +1284,134 @@ check(
     }
     db.close()
   })
+}
+
+// ── 5b. Every action must be reachable without a mouse ───────
+//
+// Guards the fix for a real regression class: these surfaces were `role="button"` divs and
+// spans with no tabIndex, so they announced as buttons and could not be focused or
+// activated from the keyboard. Two of them nested one `role="button"` inside another, which
+// hides the inner control from assistive tech entirely (a button's contents are
+// presentational). Asserting on tag names rather than on behaviour is deliberate — it is the
+// structure that regresses when someone reaches for a div again.
+{
+  const sr = '#savedplus-root'
+  await page.goto(SAVED, { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(
+    () => document.getElementById('savedplus-root')?.shadowRoot?.querySelector('.sp-shell') != null,
+    null, { timeout: 15_000 },
+  )
+
+  // Section 5 leaves filters and read marks behind, and those persist in prefs across a
+  // navigation — so start from a stated position rather than whatever it happened to end on.
+  await page.locator(`${sr} .tags-panel .tag-row-main`).first().click()   // "All saved"
+  const unreadChip = page.locator(`${sr} .search-meta button.filter-chip[aria-pressed="true"]`)
+  if (await unreadChip.count() > 0) await unreadChip.click()
+  await page.waitForTimeout(300)
+
+  // Give one card a tag and a note, so the chip and note surfaces actually render.
+  // `.post-actions` is opacity:0 until the card is hovered, hence the hover before each click.
+  await page.evaluate(() => window.scrollTo(0, 0))
+  const firstCard = page.locator(`${sr} article.post`).first()
+  await firstCard.scrollIntoViewIfNeeded()
+  await firstCard.hover()
+  await firstCard.locator('.post-action').nth(1).click()          // open the tag popover
+  await page.locator(`${sr} .tag-popover-search`).fill('a11y-probe')
+  await page.locator(`${sr} .tag-popover-create`).click()
+  await page.keyboard.press('Escape')
+  await firstCard.hover()
+  await firstCard.locator('.post-action').nth(2).click()          // open the note editor
+  await page.locator(`${sr} .post-note-edit textarea`).fill('a11y probe note')
+  await page.locator(`${sr} .post-note-btn.is-primary`).click()
+  await page.waitForTimeout(350)
+
+  // Each entry: a selector, and what it has to be for a keyboard to reach it.
+  const surfaces = [
+    ['.post-tag-main', 'card tag chip — filter by tag'],
+    ['.post-tag-x', 'card tag chip — remove tag'],
+    ['.post-note', 'card note — open the editor'],
+    ['.tags-panel .tag-row-main', 'tag row — filter'],
+    ['.tags-panel .tag-row-icon', 'tag row — edit'],
+    ['.see-more', 'body expander'],
+  ]
+
+  const tagNames = await page.evaluate((specs) => {
+    const root = document.getElementById('savedplus-root').shadowRoot
+    return specs.map(([sel]) => {
+      const el = root.querySelector(sel)
+      return el ? el.tagName : 'MISSING'
+    })
+  }, surfaces)
+
+  for (let i = 0; i < surfaces.length; i++) {
+    const [, label] = surfaces[i]
+    check(`keyboard-reachable: ${label}`, tagNames[i] === 'BUTTON', tagNames[i])
+  }
+
+  // No interactive element may contain another — the ARIA violation that made the inner one
+  // invisible. Covers both real buttons and anything still claiming the role.
+  const nested = await page.evaluate(() => {
+    const root = document.getElementById('savedplus-root').shadowRoot
+    const sel = 'button, [role="button"], a[href]'
+    return Array.from(root.querySelectorAll(sel))
+      .filter((el) => el.querySelector(sel) !== null)
+      .map((el) => `${el.tagName}.${el.className}`.slice(0, 60))
+  })
+  check('no interactive element nests another', nested.length === 0, nested.slice(0, 3).join(' | '))
+
+  // The keyboard cursor has to be visible, or tabbing is a guessing game — the shell had no
+  // focus style at all before these became buttons.
+  //
+  // Asserting the ring is *ours* rather than just "some outline exists": Chrome draws its own
+  // default ring, whose computed width is non-zero, so a width check alone would pass just as
+  // happily with our stylesheet deleted. The accent colour is the thing only our rule sets.
+  // A real Tab first. `:focus-visible` keys off the last input modality, so after the clicks
+  // above a scripted .focus() does *not* match it — Chrome draws its own default ring instead
+  // and every measurement below reports that. An earlier version of this check missed the
+  // distinction and passed on the UA default.
+  await page.keyboard.press('Tab')
+  const ring = await page.evaluate(() => {
+    const root = document.getElementById('savedplus-root').shadowRoot
+    const btn = root.querySelector('.tags-panel .tag-row-main')
+    btn.focus()
+    const s = getComputedStyle(btn)
+    const probe = document.createElement('span')
+    probe.style.color = getComputedStyle(root.host).getPropertyValue('--accent').trim()
+    root.appendChild(probe)
+    const accent = getComputedStyle(probe).color
+    probe.remove()
+    return {
+      focusVisible: btn.matches(':focus-visible'),
+      style: s.outlineStyle, color: s.outlineColor, accent, shadow: s.boxShadow,
+    }
+  })
+  check(
+    'focus is visible, in the accent colour',
+    ring.focusVisible && ring.style === 'solid' && ring.color === ring.accent,
+    `:focus-visible=${ring.focusVisible} ${ring.style} ${ring.color} vs accent ${ring.accent}`,
+  )
+
+  // Inside a card an outline is never painted — content-visibility: auto implies paint
+  // containment — so those focus rings have to be inset shadows instead.
+  const cardRing = await page.evaluate(() => {
+    const root = document.getElementById('savedplus-root').shadowRoot
+    const btn = root.querySelector('.post .post-tag-main')
+    btn.focus()
+    const s = getComputedStyle(btn)
+    return {
+      focusVisible: btn.matches(':focus-visible'),
+      outline: s.outlineWidth, shadow: s.boxShadow,
+    }
+  })
+  check(
+    'focus inside a card uses an inset shadow, not a clipped outline',
+    cardRing.focusVisible && cardRing.shadow.includes('inset') && parseFloat(cardRing.outline) === 0,
+    `:focus-visible=${cardRing.focusVisible} outline ${cardRing.outline}, ` +
+    `shadow ${cardRing.shadow.includes('inset') ? 'inset' : cardRing.shadow}`,
+  )
+
+  // Clean up so later sections see the library they expect.
+  await page.locator(`${sr} .post-tag-x`).first().click()
 }
 
 // ── 4. SPA navigation must not force a reload ────────────────

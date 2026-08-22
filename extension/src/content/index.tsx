@@ -7,7 +7,9 @@
  */
 
 import { getDisabled, onDisabledChange } from '../lib/extensionState'
-import { hostNeedsMount, isSavedPostsRoute, isTopFrame, shouldMountHere } from './shared'
+import {
+  hostNeedsMount, isInteropFrame, isSavedPostsRoute, isTopFrame, shouldMountHere,
+} from './shared'
 
 performance.mark('sp:boot')
 
@@ -111,13 +113,27 @@ async function reconcileToUrl(): Promise<void> {
 // meant this callback ran on essentially every frame of an infinite scroll.
 
 let survivor: MutationObserver | null = null
+let survivorScheduled = 0
 
 function startMountSurvivor(): void {
   if (survivor) return
-  survivor = new MutationObserver(() => {
+
+  const check = () => {
+    survivorScheduled = 0
     if (disabled || !isSavedPostsRoute()) return
     if (!shouldMountHere()) { appMod?.unmount(); return }
     if (hostNeedsMount()) void syncMountState()
+  }
+
+  survivor = new MutationObserver(() => {
+    // Coalesced into one check per frame. Both predicates below measure geometry —
+    // shouldMountHere() calls getBoundingClientRect() on every /preload/ iframe, and
+    // hostNeedsMount() calls checkVisibility() and getClientRects() on every <main> — and
+    // each one forces a synchronous layout. Running that per mutation batch meant a DOM
+    // sweep appending a thousand cards paid for a thousand forced layouts, which is the
+    // shape of "this extension makes LinkedIn feel slow".
+    if (survivorScheduled) return
+    survivorScheduled = requestAnimationFrame(check)
   })
   survivor.observe(document.body, { childList: true, subtree: true })
 }
@@ -125,6 +141,10 @@ function startMountSurvivor(): void {
 function stopMountSurvivor(): void {
   survivor?.disconnect()
   survivor = null
+  if (survivorScheduled) {
+    cancelAnimationFrame(survivorScheduled)
+    survivorScheduled = 0
+  }
 }
 
 // ── SPA navigation ───────────────────────────────────────
@@ -176,7 +196,13 @@ function installSpaNavWatcher(): void {
   // JS context performed the pushState — the only thing that matters is location.href
   // updates synchronously and is visible to both worlds. It is also the *only* signal the
   // interop frame gets, since the navigation happens in a document it doesn't own.
-  setInterval(fire, 100)
+  //
+  // Only in the two frames that can ever own the shell. `all_frames: true` puts this script
+  // in every same-origin LinkedIn frame, and a subframe's *own* path never changes without a
+  // navigation that reloads this script — so a frame that isn't `/preload/` can never
+  // satisfy shouldMountHere(), and a 10 Hz timer in it is pure waste. LinkedIn runs several
+  // such frames per page, each of which was paying for one.
+  if (isTopFrame() || isInteropFrame()) setInterval(fire, 100)
 }
 
 installSpaNavWatcher()

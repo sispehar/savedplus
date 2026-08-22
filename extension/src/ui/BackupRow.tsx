@@ -35,7 +35,12 @@ export function BackupRow({ onImported }: Props) {
     try {
       const r = await importFromFile(file, 'merge')
       setNote({
-        text: `Imported ${r.postsAdded} new, merged ${r.postsUpdated}, ${r.tagsAdded} new tag${r.tagsAdded === 1 ? '' : 's'}.`,
+        text:
+          `Imported ${r.postsAdded} new, merged ${r.postsUpdated}, ` +
+          `${r.tagsAdded} new tag${r.tagsAdded === 1 ? '' : 's'}.` +
+          // Silently dropping rows would read as a successful restore of a file that was
+          // partly unreadable, which is exactly when the user needs to know.
+          (r.postsSkipped > 0 ? ` ${r.postsSkipped} unreadable row${r.postsSkipped === 1 ? '' : 's'} skipped.` : ''),
         error: false,
       })
       onImported()

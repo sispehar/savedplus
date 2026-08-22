@@ -3,9 +3,14 @@ import pkg from './package.json' with { type: 'json' }
 
 export default defineManifest({
   manifest_version: 3,
-  name: 'SavedPlus — LinkedIn Saved Posts',
+  // Deliberately does not contain "LinkedIn". LinkedIn's brand guidelines prohibit using
+  // their mark in a third-party product *name* — descriptive use in the description, below,
+  // is what they do allow — and Chrome Web Store policy prohibits using a third party's
+  // trademark in a way that implies affiliation. Extensions have been removed over exactly
+  // this. See STORE.md §2.
+  name: 'SavedPlus — Saved Posts Search & Tags',
   description:
-    'Search, tag, and mark-read your LinkedIn saved posts. Indexed locally; nothing leaves your browser.',
+    'Search, tag, and mark-read your saved posts on LinkedIn. Indexed locally; nothing leaves your browser.',
   version: pkg.version || '0.1.0',
   minimum_chrome_version: '114',
   icons: {

@@ -1,17 +1,18 @@
 {
-  "name": "extension",
+  "name": "savedplus",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "package": "node scripts/package.mjs",
     "lint": "eslint .",
     "icons": "node scripts/render-icon.mjs",
     "preview": "vite preview",
     "test": "npm run test:unit && npm run test:parse && npm run test:smoke",
     "test:smoke": "node test/smoke.mjs",
-    "build:test": "npx esbuild src/lib/sync/parseApi.ts --bundle --format=esm --outfile=dist-test/parseApi.js --log-level=warning",
+    "build:test": "npx esbuild src/lib/sync/parseApi.ts src/lib/sync/apiCapture.ts --bundle --format=esm --outbase=src/lib/sync --outdir=dist-test --log-level=warning",
     "test:parse": "npm run build:test && node test/parse-api.mjs",
     "build:test:units": "npx esbuild src/ui/filters.ts src/lib/hygiene.ts src/lib/views.ts --bundle --format=esm --outbase=src --outdir=dist-test --log-level=warning",
     "test:unit": "npm run build:test:units && node test/unit.mjs"

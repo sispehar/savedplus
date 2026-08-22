@@ -3,6 +3,7 @@ import { SPIcon } from './SPIcon'
 import { TagPopover } from './TagPopover'
 import { spGetPalette, type TagColorMode } from './palette'
 import { spHighlight } from './highlight'
+import { formatAge } from './sortGroup'
 import type { StoredPost, Tag, Avatar, Thumbnail } from '../types/models'
 
 export type Density = 'compact' | 'regular'
@@ -34,6 +35,14 @@ type Props = {
   onToggleSelect: (postId: string, range: boolean) => void
   /** Keyboard cursor. Rendered as an inset ring — see the note in components.css. */
   focused: boolean
+  /**
+   * "Now", frozen when the shell mounted, for the relative age.
+   *
+   * A prop rather than a `Date.now()` in the body: reading the clock during render makes the
+   * component impure, and it stays a primitive that never changes for the life of the mount,
+   * so the memo below still holds.
+   */
+  now: number
 }
 
 function PostAvatar({ avatar, isCompany, size = 48 }: { avatar: Avatar; isCompany: boolean; size?: number }) {
@@ -129,7 +138,7 @@ function PostCardImpl({
   post, tags, query, density, readStyle, tagColorMode,
   onToggleRead, onAddTag, onRemoveTag, onCreateTag, onSelectTag, onExpand, expanded,
   editor, onOpenEditor, onSetNotes, onStageUnsave,
-  selectMode, selected, onToggleSelect, focused,
+  selectMode, selected, onToggleSelect, focused, now,
 }: Props) {
   const postTags = post.tagIds
     .map((id) => tags.find((t) => t.id === id))
@@ -256,8 +265,17 @@ function PostCardImpl({
             </span>
           </div>
           {post.role && <div className="post-role">{post.role}</div>}
-          <div className="post-time">
-            {post.relativeTimeAtScrape} · <SPIcon name="globe" size={10} stroke={2} />
+          {/*
+            Computed from postedAt, not the scraped string. `relativeTimeAtScrape` is
+            LinkedIn's "3d" frozen at the moment we read the card, so a post indexed six
+            months ago still claimed to be three days old. postedAt is an exact timestamp
+            decoded from the URN and is backfilled onto every stored post, so this is right
+            for the whole library; the frozen string is the fallback for the rare row whose
+            URN wouldn't decode.
+          */}
+          <div className="post-time" title={post.postedAt ? new Date(post.postedAt).toLocaleString() : undefined}>
+            {formatAge(post.postedAt, now) || post.relativeTimeAtScrape} ·{' '}
+            <SPIcon name="globe" size={10} stroke={2} />
           </div>
         </div>
       </div>
@@ -266,12 +284,16 @@ function PostCardImpl({
         {spHighlight(post.body, query)}
       </div>
 
-      {!expanded && post.body.length > 220 && (
+      {/* Rendered in both states. Clicking the body toggles too, but that's a mouse-only
+          affordance — with the button gone once expanded, there was no keyboard route back. */}
+      {post.body.length > 220 && (
         <button
           className="see-more"
+          type="button"
+          aria-expanded={expanded}
           onClick={(e) => { e.stopPropagation(); onExpand(post.id) }}
         >
-          …see more
+          {expanded ? 'see less' : '…see more'}
         </button>
       )}
 
@@ -297,16 +319,17 @@ function PostCardImpl({
           onCancel={() => onOpenEditor(post.id, null)}
         />
       ) : post.notes ? (
-        <div
+        <button
+          type="button"
           className="post-note"
           onClick={() => onOpenEditor(post.id, 'notes')}
-          role="button"
           title="Edit note"
+          aria-label={`Edit note: ${post.notes}`}
         >
           <SPIcon name="note" size={12} stroke={1.9} className="post-note-icon" />
           <span className="post-note-text">{spHighlight(post.notes, query)}</span>
           <SPIcon name="pencil" size={11} stroke={1.9} className="post-note-pencil" />
-        </div>
+        </button>
       ) : null}
 
       {(postTags.length > 0 || post.isRead || pending || !!post.unsaveError) && (
@@ -323,20 +346,25 @@ function PostCardImpl({
                   ['--t-border' as string]: p.border,
                   ['--t-color' as string]: p.color,
                 }}
-                onClick={(e) => { e.stopPropagation(); onSelectTag(t.id) }}
-                role="button"
-                title={`Filter by ${t.label}`}
               >
-                <span className="post-tag-dot" />
-                {t.label}
-                <span
+                <button
+                  type="button"
+                  className="post-tag-main"
+                  onClick={(e) => { e.stopPropagation(); onSelectTag(t.id) }}
+                  title={`Filter by ${t.label}`}
+                >
+                  <span className="post-tag-dot" />
+                  {t.label}
+                </button>
+                <button
+                  type="button"
                   className="post-tag-x"
                   onClick={(e) => { e.stopPropagation(); onRemoveTag(post.id, t.id) }}
                   title="Remove tag"
-                  role="button"
+                  aria-label={`Remove the ${t.label} tag`}
                 >
                   <SPIcon name="x" size={8} stroke={2.6} />
-                </span>
+                </button>
               </span>
             )
           })}
@@ -347,16 +375,20 @@ function PostCardImpl({
                 ? `Still saved on LinkedIn — ${post.unsaveError}`
                 : 'Staged to unsave on LinkedIn. Nothing happens until you apply it.'}
             >
-              <SPIcon name="bookmark-x" size={9} stroke={2.4} />
-              {post.unsaveError ? 'Unsave failed' : 'Unsave pending'}
-              <span
+              {/* Not a button: this half of the chip is a status, with nothing to activate. */}
+              <span className="post-tag-main">
+                <SPIcon name="bookmark-x" size={9} stroke={2.4} />
+                {post.unsaveError ? 'Unsave failed' : 'Unsave pending'}
+              </span>
+              <button
+                type="button"
                 className="post-tag-x"
                 onClick={(e) => { e.stopPropagation(); onStageUnsave(post.id, false) }}
                 title="Keep this post saved"
-                role="button"
+                aria-label="Cancel the staged unsave and keep this post saved"
               >
                 <SPIcon name="x" size={8} stroke={2.6} />
-              </span>
+              </button>
             </span>
           )}
           {post.isRead && (
@@ -371,16 +403,19 @@ function PostCardImpl({
               }}
               title="Marked as read"
             >
-              <SPIcon name="check" size={9} stroke={3} />
-              Read
-              <span
+              <span className="post-tag-main">
+                <SPIcon name="check" size={9} stroke={3} />
+                Read
+              </span>
+              <button
+                type="button"
                 className="post-tag-x"
                 onClick={(e) => { e.stopPropagation(); onToggleRead(post.id) }}
                 title="Mark as unread"
-                role="button"
+                aria-label="Mark as unread"
               >
                 <SPIcon name="x" size={8} stroke={2.6} />
-              </span>
+              </button>
             </span>
           )}
         </div>

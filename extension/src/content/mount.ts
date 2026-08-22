@@ -143,7 +143,10 @@ export function ensureHost(main: HTMLElement, insertBefore: HTMLElement | null):
 
   const host = document.createElement('div')
   host.id = SP_HOST_ID
-  host.setAttribute('data-sp-version', '0.1.0')
+  // From the manifest rather than a literal: this was pinned at '0.1.0' and went stale the
+  // first time the real version moved, which makes it useless for the one thing it's for —
+  // telling which build a user is looking at from a screenshot of the DOM.
+  host.setAttribute('data-sp-version', chrome.runtime.getManifest().version)
   // Initial mount: invisible, zero layout footprint. takeOverLayout() promotes it to the
   // full-shell slot. We need LinkedIn's center section visible and in viewport during a
   // DOM scrape so its React renders newly loaded cards — that's why we start collapsed.

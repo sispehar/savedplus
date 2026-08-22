@@ -276,6 +276,73 @@ const urns = (list) => list.map((p) => p.urn)
     makeView('Snapshot', filter({ tagIds: ['a'] }), 'author').filter.tagIds.join() === 'a')
 }
 
+// ── Token contrast ───────────────────────────────────────
+//
+// Parsed out of tokens.css rather than hardcoded, so the check is against what ships. This
+// exists because the muted end of the ramp was well below AA for a long time without anyone
+// noticing — --ink-4 sat at 2.13:1 against the surfaces it was actually painted on — and a
+// darkened token is exactly the kind of thing a later "let's soften that a bit" undoes.
+//
+// Measured worst-case across every surface token in the same theme, since these are used on
+// all of them. --ink-2/3/4 carry text (4.5:1); --ink-5 is only ever an icon (3:1).
+// The popup is checked as well as the shell: it runs on the extension origin, shares no
+// stylesheet, and therefore keeps a hand-maintained copy of the same ramp — which is exactly
+// the kind of duplicate that drifts.
+{
+  const fs = await import('node:fs')
+
+  const SHEETS = [
+    // [label, path, the selector that starts the dark block]
+    ['shell', ['src', 'styles', 'tokens.css'], /:host\(\[data-sp-theme='dark'\]\)/],
+    ['popup', ['src', 'popup', 'popup.css'], /@media \(prefers-color-scheme: dark\)/],
+  ]
+
+  const readTokens = (text) => {
+    const out = {}
+    for (const [, name, hex] of text.matchAll(/--(ink[\w-]*|surface[\w-]*|bg):\s*(#[0-9a-f]{6})/gi)) {
+      out[name] = hex
+    }
+    return out
+  }
+
+  const luminance = (hex) => {
+    const channels = [1, 3, 5]
+      .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+  }
+  const contrast = (a, b) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+    return (hi + 0.05) / (lo + 0.05)
+  }
+
+  for (const [label, segments, darkStart] of SHEETS) {
+    const css = fs.readFileSync(path.join(HERE, '..', ...segments), 'utf8')
+    const blocks = css.split(darkStart)
+    for (const [theme, text] of [['light', blocks[0]], ['dark', blocks[1] ?? '']]) {
+      const tokens = readTokens(text)
+      const surfaces = Object.entries(tokens)
+        .filter(([k]) => k === 'bg' || k.startsWith('surface'))
+        .map(([, hex]) => hex)
+      if (surfaces.length === 0) {
+        check(`${label}/${theme}: surface tokens found`, false, 'none parsed — did the file change shape?')
+        continue
+      }
+      // --ink-5 exists only in the shell's ramp; a missing token is skipped, not failed.
+      for (const [token, min] of [['ink-2', 4.5], ['ink-3', 4.5], ['ink-4', 4.5], ['ink-5', 3]]) {
+        const hex = tokens[token]
+        if (!hex) continue
+        const worst = Math.min(...surfaces.map((s) => contrast(hex, s)))
+        check(
+          `${label}/${theme}: --${token} clears ${min}:1 on every surface`,
+          worst >= min,
+          `${hex} → ${worst.toFixed(2)}:1`,
+        )
+      }
+    }
+  }
+}
+
 const failed = results.filter((r) => !r).length
 console.log(`\n${results.length - failed}/${results.length} checks passed`)
 process.exit(failed ? 1 : 0)

@@ -40,6 +40,7 @@ re-index.
 npm install
 npm run dev         # Vite + CRXJS, hot-reloads the content script
 npm run build       # tsc -b && vite build  → dist/
+npm run package     # store-ready zip → release/  (no sourcemaps; see ../STORE.md)
 npm run lint
 npm run test        # all three suites below, in order
 npm run test:smoke  # end-to-end: drives the built extension in a real Chrome
@@ -154,6 +155,19 @@ test/                end-to-end smoke test against a LinkedIn-shaped fixture, pl
   on every LinkedIn deploy, so `apiCapture.ts` reads the request the page already made out
   of the performance timeline and `apiSource.ts` replays it. If anything about that fails,
   `source.ts` silently uses the DOM scrape instead.
+- **`start` does not paginate the saved-items query.** It is accepted, and echoed back in
+  `paging`, and ignored: a request for `start:25` returns the same rows as `start:0`. What
+  moves is `metadata.paginationToken` from the previous response — `base64("<last-activity-urn>-<epoch ms>")`,
+  a keyset cursor. `withCursor` sets it, and finds the request-side field by *value shape* as
+  well as by name, so a LinkedIn rename doesn't quietly drop the sweep back to one page.
+- **A first-page request must have its cursor stripped.** `resolveRequestTemplate` captures
+  whatever the page requested most recently, and the saved-posts page fetches more as you
+  scroll — so the template is routinely a *mid-list* request. Reused verbatim, it pinned the
+  sweep to wherever the user had scrolled to. `withCursor(url, null)` is not an optimisation.
+- **The API mock in the smoke test is cursor-based on purpose.** It used to honour `start`,
+  which made it more forgiving than LinkedIn and let a start-only implementation pass while a
+  live sweep stopped after 25 posts. A start-honouring endpoint is still covered
+  (`apiMode = 'start'`), as is one that advances on neither (`'stuck'`).
 - **Only a full sweep may archive, and only if it saw enough.** A DOM sweep can honestly
   believe it finished when LinkedIn merely hadn't rendered the load-more button yet; the
   engine refuses to archive when a sweep saw less than half of what's already stored.
@@ -166,9 +180,10 @@ test/                end-to-end smoke test against a LinkedIn-shaped fixture, pl
   (`lib/unsave.ts`) clicks LinkedIn's own control one post at a time. A post is reported
   unsaved only once its card is gone, its control has flipped to "Save", or LinkedIn has
   said "unsaved" — anything else leaves it staged with a reason, because archiving a post
-  that is still saved would hide it from both lists. Its selectors are label-based and have
-  **not been verified against live LinkedIn**, so a miss reads as "couldn't find the unsave
-  control" per post rather than as a wrong click.
+  that is still saved would hide it from both lists. Its selectors were verified against live
+  LinkedIn in Aug 2026 (see the unsave section of `selectors.ts` for the markup they walk) and
+  are label-based, so a miss reads as "couldn't find the unsave control" per post rather than
+  as a wrong click — which is also what a non-English UI produces.
 - **`labelOf` falls back to `textContent`.** `innerText` is empty inside a
   `visibility: hidden` subtree, which is exactly the state LinkedIn's column is in while our
   shell owns the layout — and that's when the unsave runner reads those labels.

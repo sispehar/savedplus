@@ -273,27 +273,33 @@ export function TagsPanel({
       )}
 
       <div className="tags-list">
-        <div
-          className={'tag-row ' + (noFilter ? 'active' : '')}
-          onClick={onClearTags}
-          role="button"
-        >
-          <span className="tag-row-dot" style={{ background: 'var(--ink-4)' }} />
-          <span className="tag-row-label">All saved</span>
-          <span className="tag-row-count">{totalCount || ''}</span>
+        <div className={'tag-row ' + (noFilter ? 'active' : '')}>
+          <button
+            type="button"
+            className="tag-row-main"
+            onClick={onClearTags}
+            aria-pressed={noFilter}
+          >
+            <span className="tag-row-dot" style={{ background: 'var(--ink-4)' }} />
+            <span className="tag-row-label">All saved</span>
+            <span className="tag-row-count">{totalCount || ''}</span>
+          </button>
         </div>
 
-        <div
-          className={'tag-row ' + (untagged ? 'active' : '')}
-          onClick={onToggleUntagged}
-          role="button"
-          title="Posts with no tags at all"
-        >
-          <span className="tag-row-check">
-            {untagged && <SPIcon name="check" size={10} stroke={3} />}
-          </span>
-          <span className="tag-row-label">Untagged</span>
-          <span className="tag-row-count">{untaggedCount || '—'}</span>
+        <div className={'tag-row ' + (untagged ? 'active' : '')}>
+          <button
+            type="button"
+            className="tag-row-main"
+            onClick={onToggleUntagged}
+            title="Posts with no tags at all"
+            aria-pressed={untagged}
+          >
+            <span className="tag-row-check">
+              {untagged && <SPIcon name="check" size={10} stroke={3} />}
+            </span>
+            <span className="tag-row-label">Untagged</span>
+            <span className="tag-row-count">{untaggedCount || '—'}</span>
+          </button>
         </div>
 
         {tags.map((t) => {
@@ -304,8 +310,6 @@ export function TagsPanel({
             <div
               key={t.id}
               className={'tag-row is-draggable ' + (isActive ? 'active' : '') + (dragId === t.id ? ' is-dragging' : '')}
-              onClick={() => onToggleTag(t.id)}
-              role="button"
               style={isActive ? { background: palette.bg, color: palette.ink } : {}}
               draggable
               onDragStart={() => setDragId(t.id)}
@@ -313,12 +317,21 @@ export function TagsPanel({
               onDragOver={(e) => { if (dragId) e.preventDefault() }}
               onDrop={(e) => { e.preventDefault(); dropOn(t.id) }}
             >
-              <span className="tag-row-grip" title="Drag to reorder">
-                <SPIcon name="grip" size={11} />
-              </span>
-              <span className="tag-row-dot" style={{ background: palette.color }} />
-              <span className="tag-row-label">{t.label}</span>
-              <span className="tag-row-count">{count || '—'}</span>
+              <button
+                type="button"
+                className="tag-row-main"
+                onClick={() => onToggleTag(t.id)}
+                aria-pressed={isActive}
+              >
+                {/* Decorative: dragging is mouse-only, and the tag editor's ↑/↓ buttons are
+                    the keyboard route to the same reordering. */}
+                <span className="tag-row-grip" aria-hidden="true">
+                  <SPIcon name="grip" size={11} />
+                </span>
+                <span className="tag-row-dot" style={{ background: palette.color }} />
+                <span className="tag-row-label">{t.label}</span>
+                <span className="tag-row-count">{count || '—'}</span>
+              </button>
               <button
                 className="tag-row-icon"
                 onClick={(e) => { e.stopPropagation(); setEditingId(t.id) }}

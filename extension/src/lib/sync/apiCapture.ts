@@ -87,6 +87,9 @@ export function readCsrfToken(): string | null {
  *
  * Variables use Rest.li's parenthesised encoding — `variables=(start:20,count:10,…)` — so
  * this is a targeted rewrite of the one field rather than a parse of the whole grammar.
+ *
+ * Note that `start` alone does not move this endpoint — see `withCursor`. It is still sent,
+ * because it's what LinkedIn echoes back in `paging` and it costs nothing to be right about.
  */
 export function withPagination(url: string, start: number, count?: number): string {
   let next = url
@@ -100,4 +103,100 @@ export function withPagination(url: string, start: number, count?: number): stri
       : next.replace(/variables=\(/, `variables=(count:${count},`)
   }
   return next
+}
+
+// ── The pagination cursor ────────────────────────────────
+//
+// `start` is echoed back in `paging` but not honoured: a live sweep sending start:25 got the
+// same 25 rows back as start:0, and reported "pagination is not advancing". What this query
+// actually advances on is `metadata.paginationToken` from the previous response — an opaque
+// base64 keyset cursor, `base64("<last-activity-urn>-<epoch ms>")`.
+//
+// Stripping it matters as much as setting it. `resolveRequestTemplate` captures whatever
+// request the page made *most recently*, and the saved-posts page fetches more as the user
+// scrolls — so the template is routinely a mid-list request that already carries a cursor.
+// Reusing it verbatim for "page one" pinned the whole sweep to wherever the user happened to
+// have scrolled to, which is the other half of the same bug.
+
+/**
+ * Cursor field names we know by name, in preference order.
+ *
+ * `paginationToken` is what the *response* calls it. The request-side name is not something
+ * we can read off the response, so it isn't guessed twice: `cursorFieldOf` also detects the
+ * field by the shape of its value, which means whatever LinkedIn's own scrolled request
+ * carries is what we rewrite — even if this list is wrong.
+ */
+const CURSOR_NAMES = ['paginationToken', 'cursor'] as const
+
+/** Values run to the next structural comma or closing paren; Rest.li reserves `,()`:` so a
+ *  percent-encoded base64 value can't contain any of them. */
+function cursorRe(name: string): RegExp {
+  return new RegExp(`[(,]${name}:[^,)]*`)
+}
+
+/**
+ * Does this value decode to a keyset cursor?
+ *
+ * The token is `base64("<last-activity-urn>-<epoch ms>")` — verified against a real capture,
+ * where the timestamp sat 40 minutes after that post's publication, i.e. it's the save time.
+ * That is a specific enough signature to identify the field without knowing its name.
+ */
+function looksLikeCursorValue(raw: string): boolean {
+  if (raw.length < 16) return false
+  try {
+    return /urn:li:\w+:\d+-\d{10,}/.test(atob(decodeURIComponent(raw)))
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The cursor field the captured request carries, if it carries one.
+ *
+ * By name first — cheap, and the ordinary case. Then by value shape, so a LinkedIn deploy
+ * that renames the field is a non-event rather than a silent regression to start-only
+ * pagination. Returns null when the template has no cursor at all, which is the normal state
+ * of a first-page request.
+ */
+export function cursorFieldOf(url: string): string | null {
+  const known = CURSOR_NAMES.find((name) => cursorRe(name).test(url))
+  if (known) return known
+
+  const vars = /variables=\(([^&]*)\)/.exec(url)?.[1]
+  if (!vars) return null
+  for (const [, name, value] of vars.matchAll(/([A-Za-z]\w*):([^,()]+)/g)) {
+    if (looksLikeCursorValue(value)) return name
+  }
+  return null
+}
+
+/** Remove a field wherever it sits, without leaving a dangling comma behind. */
+function stripField(url: string, name: string): string {
+  return url
+    // First of several: take the trailing comma with it.
+    .replace(new RegExp(`(\\()${name}:[^,)]*,`), '$1')
+    // Middle or last: take the leading comma with it.
+    .replace(new RegExp(`,${name}:[^,)]*`), '')
+    // The only field.
+    .replace(new RegExp(`(\\()${name}:[^,)]*(\\))`), '$1$2')
+}
+
+/**
+ * Set the cursor on a captured URL, or strip it when `token` is null.
+ *
+ * Always call this before issuing a request built from the template — with the real cursor
+ * for page two onwards, and with null for page one, so a mid-list capture can't decide where
+ * the sweep begins.
+ */
+export function withCursor(url: string, token: string | null): string {
+  const existing = cursorFieldOf(url)
+  if (token == null) return existing ? stripField(url, existing) : url
+
+  // encodeURIComponent is exactly right for base64: it escapes `+`, `/` and `=`, all three of
+  // which the query-string parser would otherwise reinterpret ( `+` as a space, worst of all).
+  const encoded = encodeURIComponent(token)
+  const name = existing ?? CURSOR_NAMES[0]
+  return existing
+    ? url.replace(cursorRe(existing), (m) => `${m[0]}${name}:${encoded}`)
+    : url.replace(/variables=\(/, `variables=(${name}:${encoded},`)
 }

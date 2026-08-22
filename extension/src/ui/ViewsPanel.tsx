@@ -118,12 +118,17 @@ export function ViewsPanel({
           <div
             key={view.id}
             className={'tag-row ' + (activeViewId === view.id ? 'active' : '')}
-            onClick={() => onApply(view)}
-            role="button"
-            title={describeView(view, tagLabels)}
           >
-            <span className="tag-row-dot" style={{ background: 'var(--ink-4)' }} />
-            <span className="tag-row-label">{view.name}</span>
+            <button
+              type="button"
+              className="tag-row-main"
+              onClick={() => onApply(view)}
+              title={describeView(view, tagLabels)}
+              aria-pressed={activeViewId === view.id}
+            >
+              <span className="tag-row-dot" style={{ background: 'var(--ink-4)' }} />
+              <span className="tag-row-label">{view.name}</span>
+            </button>
             <button
               className="tag-row-icon"
               onClick={(e) => {
@@ -132,7 +137,7 @@ export function ViewsPanel({
                   onDelete(view.id)
                 }
               }}
-              aria-label="Delete view"
+              aria-label={`Delete the ${view.name} view`}
               title="Delete view"
               type="button"
             >

@@ -193,6 +193,19 @@ export function SettingsPanel({
             />
           </Row>
 
+          <Row
+            label="Fast indexing"
+            hint={prefs.useApi
+              ? "Reads the list by repeating LinkedIn's own request. Seconds instead of minutes, and it returns complete post text."
+              : "Reads the list by clicking LinkedIn's own “Show more results” button. Slower, and long posts stay clipped to three lines."}
+          >
+            <Segmented
+              value={prefs.useApi ? 'on' : 'off'}
+              onChange={(v) => set('useApi', v === 'on')}
+              options={[{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }]}
+            />
+          </Row>
+
           <Row label="Cleanup" hint="Duplicates, posts LinkedIn no longer shows, the archive">
             <button className="clean-btn" onClick={onOpenCleanup} type="button">Open</button>
           </Row>

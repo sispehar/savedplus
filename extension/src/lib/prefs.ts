@@ -64,6 +64,22 @@ export type Prefs = {
   unreadOnly: boolean
   /** The author facet panel takes real space in the side column; it's opt-out. */
   showAuthors: boolean
+  /**
+   * Use LinkedIn's own saved-items request to read the list, rather than clicking through
+   * the page.
+   *
+   * Both routes read the same list with the same session; they differ in how. The API route
+   * replays the request the page itself just made, which is far faster and returns complete
+   * post bodies (the DOM only ever exposes a three-line clamp). The DOM route drives
+   * LinkedIn's own "Show more results" button — slower, and it can only see what the page
+   * renders, but it is literally the same thing a person clicking would do.
+   *
+   * Exposed because that difference is the user's to weigh, not ours: LinkedIn's User
+   * Agreement prohibits automated access, and the API route is the part of this extension
+   * that most clearly is. `chooseSource` has always taken this flag; nothing passed it, so
+   * its own 'API disabled in settings' fallback reason was unreachable.
+   */
+  useApi: boolean
   filter: PersistedFilter
 }
 
@@ -86,6 +102,11 @@ export const DEFAULT_PREFS: Prefs = {
   groupByDate: false,
   unreadOnly: true,
   showAuthors: true,
+  // On, which is what the extension has always done. Turning it off makes a full sweep of a
+  // large library minutes rather than seconds, so defaulting it off would be a real product
+  // regression — the choice is now the user's, and the store listing says which route ships
+  // enabled.
+  useApi: true,
   filter: EMPTY_PERSISTED_FILTER,
 }
 
@@ -110,6 +131,7 @@ function coerce(raw: unknown): Prefs {
     groupByDate: typeof p.groupByDate === 'boolean' ? p.groupByDate : DEFAULT_PREFS.groupByDate,
     unreadOnly: typeof p.unreadOnly === 'boolean' ? p.unreadOnly : DEFAULT_PREFS.unreadOnly,
     showAuthors: typeof p.showAuthors === 'boolean' ? p.showAuthors : DEFAULT_PREFS.showAuthors,
+    useApi: typeof p.useApi === 'boolean' ? p.useApi : DEFAULT_PREFS.useApi,
     filter: coercePersistedFilter(p.filter),
   }
 }

@@ -222,23 +222,38 @@ a { color: inherit; text-decoration: none; }
 .post-action-menu { position: relative; }
 
 .post-tags-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+/*
+ * A tag chip carries two actions — filter by this tag, and remove it from this post — so the
+ * pill itself is a plain container and each action is a real <button> inside it.
+ *
+ * It used to be a `role="button"` span containing a second `role="button"` span. That is an
+ * ARIA violation rather than a style quibble: a button's contents are presentational, so the
+ * inner control was never exposed at all, and neither span was focusable. The padding moves
+ * onto the buttons so the whole visible pill stays clickable.
+ */
 .post-tag {
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 3px 9px;
+  display: inline-flex; align-items: center;
   border-radius: 999px; font-size: 11px; font-weight: 600;
   background: var(--t-bg, var(--surface-3));
   color: var(--t-ink, var(--ink-2));
   border: 1px solid var(--t-border, var(--border));
+}
+.post-tag-main {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 9px; border-radius: inherit;
+  font: inherit; color: inherit; background: none; border: 0;
   cursor: pointer;
 }
-.post-tag-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--t-color, currentColor); }
+/* With a remove button present, the label yields its right padding to it. */
+.post-tag:has(.post-tag-x) .post-tag-main { padding-right: 3px; }
+.post-tag-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--t-color, currentColor); flex: none; }
 .post-tag-x {
-  margin-left: 2px; opacity: 0.5; font-size: 10px;
-  cursor: pointer;
+  margin-right: 6px; opacity: 0.5; font-size: 10px;
+  cursor: pointer; color: inherit; background: none; border: 0; padding: 0;
   display: grid; place-items: center;
-  width: 12px; height: 12px;
+  width: 14px; height: 14px; border-radius: 50%;
 }
-.post-tag-x:hover { opacity: 1; }
+.post-tag-x:hover, .post-tag-x:focus-visible { opacity: 1; }
 .post-add-tag {
   display: inline-flex; align-items: center; gap: 4px;
   padding: 3px 9px;
@@ -283,15 +298,29 @@ a { color: inherit; text-decoration: none; }
 .tags-panel-hd-add:hover { background: var(--surface-3); color: var(--accent); }
 
 .tags-list { padding: 0 8px 12px; display: flex; flex-direction: column; gap: 1px; }
+/*
+ * Same shape as .post-tag, for the same reason: the row's primary action (filter by this tag /
+ * apply this view) and its edit or delete button are siblings inside a non-interactive
+ * container, rather than one `role="button"` div wrapping a real one. The padding lives on
+ * .tag-row-main so the row is still clickable edge to edge; rows with no second action use
+ * .tag-row-main on its own.
+ */
 .tag-row {
-  display: flex; align-items: center; gap: 8px;
-  padding: 7px 10px; border-radius: 6px;
+  display: flex; align-items: center;
+  border-radius: 6px;
   font-size: 13px; color: var(--ink-2); font-weight: 500;
   transition: background 0.1s;
-  cursor: pointer;
 }
-.tag-row:hover { background: var(--surface-3); }
+.tag-row-main {
+  flex: 1; min-width: 0;
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 10px; border-radius: inherit;
+  font: inherit; color: inherit; text-align: left;
+  background: none; border: 0; cursor: pointer;
+}
+.tag-row:hover, .tag-row:focus-within { background: var(--surface-3); }
 .tag-row.active { background: var(--accent-tint); color: var(--accent-ink); font-weight: 600; }
+.tag-row.active:focus-within { background: var(--accent-tint); }
 .tag-row-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--t-color, var(--ink-4)); flex-shrink: 0; }
 .tag-row-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag-row-count { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); font-weight: 500; }
@@ -834,17 +863,22 @@ a { color: inherit; text-decoration: none; }
 
 /* ─── Notes ─────────────────────────────────────────────────── */
 
+/* A real <button> — it was a `role="button"` div with no way to reach it from the keyboard,
+ * which made a saved note readable but not editable without a mouse. `width: 100%` and
+ * `text-align: left` are what a button needs to sit in the card like the block it looks like. */
 .post-note {
   display: flex; align-items: flex-start; gap: 7px;
+  width: 100%; text-align: left;
   margin-top: 10px; padding: 8px 10px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-left: 3px solid var(--accent-soft);
   border-radius: 0 var(--r-sm) var(--r-sm) 0;
+  font-family: inherit;
   font-size: 12.5px; line-height: 1.45; color: var(--ink-2);
   cursor: text;
 }
-.post-note:hover { border-left-color: var(--accent); }
+.post-note:hover, .post-note:focus-visible { border-left-color: var(--accent); }
 .post-note-icon { color: var(--ink-4); flex: none; margin-top: 2px; }
 .post-note-text { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; }
 .post-note-pencil { color: var(--ink-5); flex: none; margin-top: 2px; }
@@ -919,10 +953,12 @@ a { color: inherit; text-decoration: none; }
 .tag-row-icon {
   display: none; place-items: center;
   width: 18px; height: 18px; border-radius: 4px;
-  color: var(--ink-4); flex: none;
+  color: var(--ink-4); flex: none; margin-right: 8px;
 }
-.tag-row:hover .tag-row-icon { display: grid; }
-.tag-row-icon:hover { background: var(--surface); color: var(--accent); }
+/* Revealed on focus as well as hover, or the button is tabbable but invisible. */
+.tag-row:hover .tag-row-icon,
+.tag-row-icon:focus-visible { display: grid; }
+.tag-row-icon:hover, .tag-row-icon:focus-visible { background: var(--surface); color: var(--accent); }
 
 .tag-mode {
   display: flex; align-items: center; gap: 8px;
@@ -1071,3 +1107,62 @@ a { color: inherit; text-decoration: none; }
   text-decoration: underline; text-underline-offset: 2px;
 }
 .set-panel .sp-backup { border-top: 0; margin-top: 0; }
+
+/*
+ * Keyboard focus.
+ *
+ * The shell had no focus style of any kind, so once the interactive elements became real
+ * buttons there was nothing to show where the cursor was. `:focus-visible` rather than
+ * `:focus` so a mouse click doesn't leave a ring behind.
+ *
+ * The `.post` exception is not cosmetic: `content-visibility: auto` on a card implies paint
+ * containment, which clips an outline drawn on or inside it (the same reason .post.is-focused
+ * uses an inset shadow). Descendants of a card get the inset treatment instead.
+ */
+/* No border-radius here on purpose. An earlier version set one, which overrode the shape of
+ * anything that had its own — a pill-shaped tag chip picked up a 4px rect ring that cut across
+ * its rounded edge. Both `outline` and an inset shadow already follow the element's own
+ * border-radius, so there is nothing to add. */
+.sp-shell :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.post :focus-visible {
+  outline: 0;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* ── Crash screen (ui/ErrorBoundary.tsx) ────────────────── */
+.sp-crash {
+  max-width: 520px; margin: 48px auto; padding: 24px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r-lg); box-shadow: var(--shadow-sm);
+}
+.sp-crash-title { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+.sp-crash-sub { font-size: 13px; color: var(--ink-2); line-height: 1.5; margin-top: 8px; }
+.sp-crash-detail {
+  font-family: var(--font-mono); font-size: 11px; color: var(--warn-ink);
+  background: var(--warn-bg); border: 1px solid var(--warn-border);
+  border-radius: var(--r-sm); padding: 10px 12px; margin-top: 14px;
+  /* An error message is one long unbroken string more often than not. */
+  white-space: pre-wrap; overflow-wrap: anywhere; max-height: 140px; overflow: auto;
+}
+.sp-crash-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+
+/*
+ * Respect the OS "reduce motion" setting.
+ *
+ * Everything in here is decorative — panel entrances, the skeleton pulse, the progress bar
+ * fill — so it can all be cut without losing meaning. The skeleton keeps its background so
+ * a still placeholder is visibly a placeholder rather than an empty box.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
