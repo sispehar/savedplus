@@ -82,4 +82,4 @@ they take effect in a released version.
 
 ## Contact
 
-Questions or requests about this policy: **simon.spehar@flint.si**
+Questions or requests about this policy: **sispehar@gmail.com**
